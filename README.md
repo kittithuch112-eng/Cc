@@ -18,9 +18,7 @@ Do not upload the ZIP file itself as the project source.
 
 Both logo image files are also stored directly at the repository root (not in `public/` or any image folder). `page.tsx` imports them as local static assets so Next.js can bundle them.
 
-The source files remain at the repository root. The `prebuild` and `predev`
-scripts run `prepare-pages.cjs`, which generates the required `pages/` directory
-before Next.js starts. The generated `pages/` directory is ignored by Git.
+The source files and logo images remain at the repository root. The `prebuild` and `predev` scripts run `prepare-pages.cjs`, which generates the required `pages/` directory before Next.js starts. During generation, the script rewrites the two logo imports to `../...` because the generated `pages/index.tsx` is one directory below the root-level images. The generated `pages/` directory is ignored by Git.
 
 Vercel settings:
 - Framework Preset: Next.js

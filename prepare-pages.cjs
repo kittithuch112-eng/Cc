@@ -11,7 +11,12 @@ for (const file of ["page.tsx", "layout.tsx", "globals.css"]) {
 }
 
 fs.mkdirSync(pagesDir, { recursive: true });
-fs.copyFileSync(path.join(root, "page.tsx"), path.join(pagesDir, "index.tsx"));
+// The source page.tsx and logo files live together in the repository root.
+// Once copied to pages/index.tsx, logo imports must go up one directory.
+const pageSource = fs.readFileSync(path.join(root, "page.tsx"), "utf8")
+  .replace(/from (['"])\.\/phromkhiri-school-logo\.jpeg\1/g, 'from "../phromkhiri-school-logo.jpeg"')
+  .replace(/from (['"])\.\/walailak-pharmacy-logo\.png\1/g, 'from "../walailak-pharmacy-logo.png"');
+fs.writeFileSync(path.join(pagesDir, "index.tsx"), pageSource, "utf8");
 
 fs.writeFileSync(
   path.join(pagesDir, "_app.tsx"),
