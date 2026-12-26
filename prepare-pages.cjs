@@ -15,7 +15,8 @@ fs.mkdirSync(pagesDir, { recursive: true });
 // Once copied to pages/index.tsx, logo imports must go up one directory.
 const pageSource = fs.readFileSync(path.join(root, "page.tsx"), "utf8")
   .replace(/from (['"])\.\/phromkhiri-school-logo\.jpeg\1/g, 'from "../phromkhiri-school-logo.jpeg"')
-  .replace(/from (['"])\.\/walailak-pharmacy-logo\.png\1/g, 'from "../walailak-pharmacy-logo.png"');
+  .replace(/from (['"])\.\/walailak-pharmacy-logo\.png\1/g, 'from "../walailak-pharmacy-logo.png"')
+  .replace(/from (['"])\.\/supabase\1/g, 'from "../supabase"');
 fs.writeFileSync(path.join(pagesDir, "index.tsx"), pageSource, "utf8");
 
 fs.writeFileSync(
