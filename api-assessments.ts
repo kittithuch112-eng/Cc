@@ -2,14 +2,18 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createHmac, timingSafeEqual, sign as rsaSign } from 'node:crypto';
 
 const SYMPTOMS: Record<string, string> = {
-  fever: 'มีไข้ / ตัวร้อน',
-  headache: 'ปวดศีรษะ',
-  stomach: 'ปวดท้อง',
-  cough: 'ไอ / เจ็บคอ',
-  allergy: 'น้ำมูก / จาม',
-  pain: 'ปวดเมื่อย',
+  fever_headache: 'ไข้ / ปวดหัว',
+  period_pain: 'ปวดประจำเดือน',
+  stomach: 'ปวดท้อง (ไม่ใช่ปวดท้องประจำเดือน)',
+  diarrhea: 'ท้องเสีย',
+  bloating: 'แน่นท้อง (รู้สึกเหมือนมีลม)',
+  wound: 'เป็นแผล',
+  allergy: 'ภูมิแพ้',
   nausea: 'คลื่นไส้ / อาเจียน',
-  wound: 'แผล / บาดเจ็บ'
+  runny_nose: 'น้ำมูก',
+  cough: 'ไอ',
+  muscle_pain: 'ปวดเมื่อยกล้ามเนื้อ',
+  other: 'อื่น ๆ'
 };
 
 const COOKIE_NAME = 'medsafe_assessment_session';
@@ -126,7 +130,7 @@ async function getGoogleAccessToken(email: string, privateKey: string) {
 }
 
 function safeCell(value: string) {
-  const cleaned = value.replace(/\u0000/g, '').slice(0, 5000);
+  const cleaned = value.replace(/\u0000/g, '').slice(0, 16000);
   return /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
 }
 
@@ -158,7 +162,7 @@ async function appendToGoogleSheet(input: {
   return await response.json() as { updates?: { updatedRange?: string } };
 }
 
-export const config = { api: { bodyParser: { sizeLimit: '16kb' } } };
+export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -209,17 +213,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(429).json({ error: 'ส่งแบบประเมินบ่อยเกินไป กรุณารอสักครู่' });
     }
 
-    const symptomId = typeof req.body?.symptomId === 'string' ? req.body.symptomId : '';
-    const symptomLabel = SYMPTOMS[symptomId];
+    const rawSymptomIds: unknown[] = Array.isArray(req.body?.symptomIds)
+      ? req.body.symptomIds
+      : typeof req.body?.symptomId === 'string' ? [req.body.symptomId] : [];
+    const symptomIds: string[] = Array.from(new Set(rawSymptomIds.filter((id): id is string => typeof id === 'string')));
+    const symptomLabels = symptomIds.map(id => SYMPTOMS[id]);
     const details = typeof req.body?.details === 'string' ? req.body.details.trim() : '';
     const emergencyFlag = req.body?.emergencyFlag === true;
-    if (!symptomLabel || !details || details.length > 3000) {
+    if (symptomIds.length < 1 || symptomIds.length > Object.keys(SYMPTOMS).length || symptomLabels.some(label => !label) || !details || details.length > 16000) {
       return res.status(400).json({ error: 'ข้อมูลแบบประเมินไม่ครบถ้วนหรือยาวเกินกำหนด' });
     }
 
     const result = await appendToGoogleSheet({
       studentCode: session.studentCode,
-      symptom: symptomLabel,
+      symptom: symptomLabels.join(', '),
       details,
       emergency: emergencyFlag
     });

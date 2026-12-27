@@ -66,3 +66,9 @@ This archive contains the student assessment portal and its API only. It does no
 - Keep the Google private key and session secret server-only. Rotate them if exposed.
 - The API has no read endpoint for students. Do not add one based only on student code.
 - This archive has not been connected to or tested against the user's live Google Cloud project or spreadsheet.
+
+## Multi-symptom assessment update
+
+The student portal now allows selecting multiple symptoms on the home screen before continuing to the assessment form. Each selected symptom displays its own follow-up questions, and the submission API validates and accepts a list of symptom IDs. The selected symptom labels are stored together in the existing assessment destination.
+
+Google Sheets credentials and live submission have not been configured or tested as part of this update. The student-code verification and symptom-selection interface can be reviewed independently; successful persistence still depends on configuring the existing server-side destination.

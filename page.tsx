@@ -7,14 +7,18 @@ import pharmacyLogo from './walailak-pharmacy-logo.png';
 type Symptom = { id: string; label: string; icon: string; questions: string[] };
 
 const symptoms: Symptom[] = [
-  { id: 'fever', label: 'มีไข้ / ตัวร้อน', icon: '🌡️', questions: ['เริ่มมีอาการตั้งแต่เมื่อใด', 'มีหนาวสั่นหรือไม่', 'มีผื่นหรือหายใจลำบากร่วมด้วยหรือไม่'] },
-  { id: 'headache', label: 'ปวดศีรษะ', icon: '🤕', questions: ['เริ่มปวดเมื่อใด', 'ปวดรุนแรงหรือเกิดขึ้นฉับพลันหรือไม่', 'มีอาเจียน คอแข็ง หรือหมดสติหรือไม่'] },
-  { id: 'stomach', label: 'ปวดท้อง', icon: '🩺', questions: ['ปวดบริเวณใด', 'ปวดรุนแรงขึ้นหรือไม่', 'มีอาเจียนหรือถ่ายเป็นเลือดหรือไม่'] },
-  { id: 'cough', label: 'ไอ / เจ็บคอ', icon: '😷', questions: ['เริ่มมีอาการเมื่อใด', 'มีหายใจลำบากหรือเจ็บหน้าอกหรือไม่', 'มีไข้ร่วมด้วยหรือไม่'] },
-  { id: 'allergy', label: 'น้ำมูก / จาม', icon: '🤧', questions: ['มีผื่นหรือหน้าบวมร่วมด้วยหรือไม่', 'มีหายใจลำบากหรือเสียงหวีดหรือไม่', 'เริ่มมีอาการเมื่อใด'] },
-  { id: 'pain', label: 'ปวดเมื่อย', icon: '🦵', questions: ['ปวดบริเวณใด', 'เกิดจากอุบัติเหตุหรือไม่', 'มีบวมผิดรูปหรือเดินลงน้ำหนักไม่ได้หรือไม่'] },
-  { id: 'nausea', label: 'คลื่นไส้ / อาเจียน', icon: '🤢', questions: ['อาเจียนกี่ครั้ง', 'ดื่มน้ำได้หรือไม่', 'มีเลือดปนหรือปวดท้องรุนแรงหรือไม่'] },
-  { id: 'wound', label: 'แผล / บาดเจ็บ', icon: '🩹', questions: ['เกิดเหตุอย่างไร', 'เลือดออกมากหรือไม่', 'มีแผลลึกหรือสงสัยกระดูกหักหรือไม่'] }
+  { id: 'fever_headache', label: 'ไข้ / ปวดหัว', icon: '🌡️', questions: ['เริ่มมีอาการตั้งแต่เมื่อใด', 'วัดอุณหภูมิได้เท่าใด (ถ้าทราบ)', 'มีหนาวสั่น อาเจียน หรือหายใจลำบากร่วมด้วยหรือไม่'] },
+  { id: 'period_pain', label: 'ปวดประจำเดือน', icon: '🌸', questions: ['เริ่มปวดตั้งแต่เมื่อใด', 'ปวดมากจนทำกิจกรรมตามปกติไม่ได้หรือไม่', 'มีเลือดออกมากผิดปกติ หน้ามืด หรือเป็นลมหรือไม่'] },
+  { id: 'stomach', label: 'ปวดท้อง (ไม่ใช่ปวดท้องประจำเดือน)', icon: '🩺', questions: ['ปวดบริเวณใดของท้อง', 'เริ่มปวดเมื่อใดและปวดต่อเนื่องหรือไม่', 'มีอาเจียน ไข้ หรือถ่ายเป็นเลือดร่วมด้วยหรือไม่'] },
+  { id: 'diarrhea', label: 'ท้องเสีย', icon: '🚽', questions: ['ถ่ายเหลวกี่ครั้งในวันนี้', 'มีไข้ ปวดท้อง หรือถ่ายมีมูกเลือดหรือไม่', 'ดื่มน้ำได้ตามปกติหรือมีอาการหน้ามืด ปากแห้งหรือไม่'] },
+  { id: 'bloating', label: 'แน่นท้อง (รู้สึกเหมือนมีลม)', icon: '💨', questions: ['เริ่มแน่นท้องเมื่อใด', 'มีปวดท้อง คลื่นไส้ หรืออาเจียนร่วมด้วยหรือไม่', 'ถ่ายอุจจาระหรือผายลมได้ตามปกติหรือไม่'] },
+  { id: 'wound', label: 'เป็นแผล', icon: '🩹', questions: ['เกิดแผลจากอะไรและเกิดขึ้นเมื่อใด', 'แผลอยู่บริเวณใดและมีขนาดประมาณเท่าใด', 'มีเลือดออกมาก แผลลึก หรือมีสิ่งแปลกปลอมฝังอยู่หรือไม่'] },
+  { id: 'allergy', label: 'ภูมิแพ้', icon: '🤧', questions: ['มีอาการอะไรบ้าง เช่น จาม คัน ผื่น หรือน้ำมูก', 'สงสัยว่าเกิดจากสิ่งใด', 'มีหน้าบวม ลิ้นบวม หรือหายใจลำบากหรือไม่'] },
+  { id: 'nausea', label: 'คลื่นไส้ / อาเจียน', icon: '🤢', questions: ['มีอาการคลื่นไส้หรืออาเจียนกี่ครั้ง', 'ดื่มน้ำหรือรับประทานอาหารได้หรือไม่', 'มีเลือดปน ปวดท้องรุนแรง หรือหน้ามืดหรือไม่'] },
+  { id: 'runny_nose', label: 'น้ำมูก', icon: '💧', questions: ['น้ำมูกมีลักษณะใสหรือข้น', 'มีจาม คัดจมูก หรือคันจมูกร่วมด้วยหรือไม่', 'เริ่มมีอาการเมื่อใด'] },
+  { id: 'cough', label: 'ไอ', icon: '😷', questions: ['เริ่มไอตั้งแต่เมื่อใด', 'ไอแห้งหรือมีเสมหะ', 'มีไข้ เจ็บหน้าอก หรือหายใจลำบากร่วมด้วยหรือไม่'] },
+  { id: 'muscle_pain', label: 'ปวดเมื่อยกล้ามเนื้อ', icon: '🦵', questions: ['ปวดเมื่อยบริเวณใด', 'เริ่มมีอาการเมื่อใดหรือหลังทำกิจกรรมใด', 'มีอาการบวม แดง อ่อนแรง หรือเดินลำบากหรือไม่'] },
+  { id: 'other', label: 'อื่น ๆ', icon: '💬', questions: ['โปรดอธิบายอาการหรือสิ่งที่ต้องการแจ้ง'] }
 ];
 
 const emergencySigns = ['หมดสติหรือปลุกไม่ตื่น', 'หายใจลำบาก / หายใจผิดปกติ', 'ชัก', 'เลือดออกมากหรือหยุดไม่ได้', 'หน้าบวม ลิ้นบวม หรือสงสัยแพ้รุนแรง', 'เจ็บหน้าอกรุนแรง'];
@@ -28,7 +32,7 @@ export default function Home() {
   const [studentId, setStudentId] = useState('');
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
-  const [selected, setSelected] = useState<Symptom | null>(null);
+  const [selected, setSelected] = useState<Symptom[]>([]);
   const [allergy, setAllergy] = useState('unknown');
   const [allergyDetail, setAllergyDetail] = useState('');
   const [severity, setSeverity] = useState('mild');
@@ -79,19 +83,29 @@ export default function Home() {
     }
   }
   
-  function beginAssessment(item: Symptom) {
+  function toggleSymptom(item: Symptom) {
     if (!isLoggedIn) { setView('login'); return; }
-    setSelected(item); setAnswers({}); setRedFlags([]); setSeverity('mild'); setView('assessment');
+    setSelected(current => current.some(s => s.id === item.id)
+      ? current.filter(s => s.id !== item.id)
+      : [...current, item]);
+  }
+
+  function beginAssessment() {
+    if (!isLoggedIn) { setView('login'); return; }
+    if (selected.length === 0) return;
+    setAnswers({}); setRedFlags([]); setSeverity('mild'); setView('assessment');
   }
   
   async function submitAssessment() {
-    if (!selected || !isLoggedIn || loading) return;
+    if (selected.length === 0 || !isLoggedIn || loading) return;
 
     const details = [
-      ...selected.questions.map(
-        (question, index) =>
-          `${question}: ${answers[String(index)]?.trim() || 'ไม่ได้ระบุ'}`
-      ),
+      ...selected.flatMap(item => [
+        `อาการ: ${item.label}`,
+        ...item.questions.map((question, index) =>
+          `${question}: ${answers[`${item.id}:${index}`]?.trim() || 'ไม่ได้ระบุ'}`
+        )
+      ]),
       `ระดับอาการ: ${severity}`,
       `ประวัติแพ้ยา: ${allergy === 'yes' ? `มีประวัติแพ้ยา${allergyDetail.trim() ? ` (${allergyDetail.trim()})` : ''}` : allergy === 'no' ? 'ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา' : 'ไม่ทราบ / ยังไม่ได้ยืนยัน'}`,
       `สัญญาณอันตราย: ${redFlags.length ? redFlags.join(', ') : 'ไม่มีการระบุ'}`,
@@ -108,7 +122,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           action: 'submit',
-          symptomId: selected.id,
+          symptomIds: selected.map(item => item.id),
           details,
           emergencyFlag: emergency,
         }),
@@ -133,7 +147,7 @@ export default function Home() {
     }
   }
   
-  function reset() { setSelected(null); setApiError(''); setView(isLoggedIn ? 'home' : 'login'); }
+  function reset() { setSelected([]); setAnswers({}); setRedFlags([]); setApiError(''); setView(isLoggedIn ? 'home' : 'login'); }
 
   async function logout() {
     try {
@@ -146,7 +160,9 @@ export default function Home() {
       setIsLoggedIn(false);
       setStudentId('');
       setLoginInput('');
-      setSelected(null);
+      setSelected([]);
+      setAnswers({});
+      setRedFlags([]);
       setApiError('');
       setView('login');
     }
@@ -241,17 +257,20 @@ export default function Home() {
         {view==='home' && <>
           <div className="page-heading"><div><p className="eyebrow">STUDENT PORTAL</p><h1>ห้องพยาบาลออนไลน์</h1><p className="muted">สวัสดี นักเรียน เลือกเมนูเพื่อเริ่มต้นใช้งาน</p></div><div className="date-chip">✦ ดูแลสุขภาพอย่างปลอดภัย</div></div>
           <div className="welcome-card"><div><span className="welcome-kicker">YOUR HEALTH MATTERS</span><h2>วันนี้รู้สึกไม่สบาย<br/>หรือมีอาการอะไรไหม?</h2><p>แจ้งอาการเพื่อให้ระบบช่วยเก็บข้อมูลเบื้องต้นและส่งต่อให้ผู้ดูแล</p><button className="primary-btn" onClick={()=>document.getElementById('symptom-list')?.scrollIntoView({behavior:'smooth'})}>เริ่มประเมินอาการ <span>→</span></button></div><div className="welcome-art">✚<span>♥</span></div></div>
-          <div className="section-title" id="symptom-list"><div><h2>เลือกอาการที่พบ</h2><p className="muted">เลือกอาการที่ใกล้เคียงที่สุด</p></div><span className="step-label">STEP 01</span></div>
-          <div className="symptom-grid">{symptoms.map(s=><button className="symptom-card" key={s.id} onClick={()=>beginAssessment(s)}><span className="symptom-icon">{s.icon}</span><b>{s.label}</b><span className="card-arrow">↗</span></button>)}</div>
+          <div className="section-title" id="symptom-list"><div><h2>เลือกอาการที่พบ</h2><p className="muted">เลือกได้มากกว่า 1 อาการ แล้วกดดำเนินการต่อ</p></div><span className="step-label">STEP 01</span></div>
+          <div className="symptom-grid">{symptoms.map(s=><button type="button" aria-pressed={selected.some(item=>item.id===s.id)} className={`symptom-card ${selected.some(item=>item.id===s.id)?'selected':''}`} key={s.id} onClick={()=>toggleSymptom(s)}><span className="symptom-icon">{s.icon}</span><b>{s.label}</b><span className="card-arrow">{selected.some(item=>item.id===s.id)?'✓':'+'}</span></button>)}</div>
+          <div className="selection-actions"><span>เลือกแล้ว {selected.length} อาการ</span><button className="primary-btn" onClick={beginAssessment} disabled={selected.length===0}>ดำเนินการต่อ →</button></div>
           <div className="emergency-banner"><div className="emergency-icon">!</div><div><b>มีอาการรุนแรงหรือฉุกเฉิน?</b><p>อย่ารอกรอกข้อมูล เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที</p></div><button onClick={()=>setView('help')}>ดูวิธีขอความช่วยเหลือ →</button></div>
         </>}
 
-        {view==='assessment' && selected && <>
-          <button className="back-link" onClick={reset}>← กลับหน้าหลัก</button>
+        {view==='assessment' && selected.length > 0 && <>
+          <button className="back-link" onClick={()=>setView('home')}>← กลับไปแก้ไขการเลือกอาการ</button>
           <div className="page-heading"><div><p className="eyebrow">HEALTH ASSESSMENT · STEP 02</p><h1>แบบประเมินอาการ</h1><p className="muted">ข้อมูลนี้ใช้เพื่อส่งต่อให้ผู้ดูแล ไม่ใช่การวินิจฉัยโรค</p></div></div>
-          <div className="form-card"><div className="selected-symptom"><span>{selected.icon}</span><div><small>อาการที่เลือก</small><b>{selected.label}</b></div></div>
+          <div className="form-card"><div className="selected-symptom"><span>✚</span><div><small>อาการที่เลือก ({selected.length})</small><b>{selected.map(item=>`${item.icon} ${item.label}`).join(' · ')}</b></div></div>
+            {selected.some(item=>item.id==='wound') && <div className="info-box" role="note"><b>การปฐมพยาบาลเบื้องต้นเมื่อเป็นแผล</b><br/>1. แจ้งครูหรือผู้ใหญ่ที่อยู่ใกล้ตัวให้ช่วยดูแล<br/>2. หากมีเลือดออก ให้ใช้ผ้าก๊อซหรือผ้าสะอาดกดบริเวณแผลอย่างต่อเนื่อง<br/>3. หากเป็นแผลเล็กและเลือดหยุดแล้ว สามารถล้างด้วยน้ำสะอาดและปิดด้วยผ้าปิดแผลสะอาด โดยให้ผู้ใหญ่ช่วยดูแล<br/>4. หากเลือดออกมาก แผลลึก มีสิ่งแปลกปลอมฝัง หรือสงสัยบาดเจ็บรุนแรง อย่าดึงสิ่งแปลกปลอมออกเอง ให้รีบเรียกครูและขอความช่วยเหลือทันที</div>}
+            {selected.some(item=>item.id==='other') && <div className="info-box" role="note"><b>อาการอื่น ๆ:</b> กรุณาติดต่ออาจารย์หรือครูที่ดูแลโดยตรง เพื่อแจ้งอาการและขอความช่วยเหลือ</div>}
             <div className="form-section"><h3>ข้อมูลที่จำเป็นต่อการตรวจสอบ</h3><label>ประวัติแพ้ยา<select value={allergy} onChange={e=>setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>{allergy==='yes'&&<label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e=>setAllergyDetail(e.target.value)} placeholder="ระบุเท่าที่ทราบ" rows={2} maxLength={500}/></label>}<p className="muted">กรุณาระบุข้อมูลตามที่ทราบจริง หากไม่แน่ใจให้เลือก “ไม่ทราบ”</p></div>
-            <div className="form-section"><h3>รายละเอียดอาการ</h3><label>ระดับอาการที่รู้สึก<select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>{selected.questions.map((q,i)=><label key={q}>{q}<input value={answers[String(i)]||''} onChange={e=>setAnswers(a=>({...a,[String(i)]:e.target.value}))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)" maxLength={500}/></label>)}</div>
+            <div className="form-section"><h3>รายละเอียดอาการ</h3><label>ระดับอาการที่รู้สึก<select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>{selected.map(item=><div className="symptom-question-group" key={item.id}><h4>{item.icon} {item.label}</h4>{item.questions.map((q,i)=>{const key=`${item.id}:${i}`;return <label key={key}>{q}<input value={answers[key]||''} onChange={e=>setAnswers(a=>({...a,[key]:e.target.value}))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)" maxLength={500}/></label>})}</div>)}</div>
             <div className="form-section danger-section"><h3>ตรวจสอบสัญญาณอันตราย</h3><p className="muted">เลือกทุกข้อที่กำลังเกิดขึ้น หากไม่มีให้เว้นว่าง</p>{emergencySigns.map(flag=><label className="check-row" key={flag}><input type="checkbox" checked={redFlags.includes(flag)} onChange={e=>setRedFlags(a=>e.target.checked?[...a,flag]:a.filter(x=>x!==flag))}/><span>{flag}</span></label>)}</div>
             {apiError && (
               <div className="info-box" role="alert">
@@ -264,7 +283,7 @@ export default function Home() {
 
         {view==='result' && <>
           <div className="page-heading"><div><p className="eyebrow">ASSESSMENT RESULT</p><h1>รับข้อมูลเรียบร้อย</h1><p className="muted">ระบบได้รับแบบประเมินแล้ว โปรดรอผู้ดูแลตรวจสอบ</p></div></div>
-          <div className="result-card"><div className="result-icon">{emergency?'!':'✓'}</div><h2>{emergency?'ต้องขอความช่วยเหลือทันที':'รอผู้รับผิดชอบตรวจสอบ'}</h2><p>{emergency?'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669':'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p><div className="result-detail"><span>อาการ</span><b>{selected?.label}</b><span>สถานะ</span><b>{emergency?'URGENT':'ADULT REVIEW REQUIRED'}</b><span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b></div><div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div><button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button></div>
+          <div className="result-card"><div className="result-icon">{emergency?'!':'✓'}</div><h2>{emergency?'ต้องขอความช่วยเหลือทันที':'รอผู้รับผิดชอบตรวจสอบ'}</h2><p>{emergency?'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669':'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p><div className="result-detail"><span>อาการ</span><b>{selected.map(item=>item.label).join(' · ')}</b><span>สถานะ</span><b>{emergency?'URGENT':'ADULT REVIEW REQUIRED'}</b><span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b></div><div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div><button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button></div>
         </>}
 
         {view==='help' && <><div className="page-heading"><div><p className="eyebrow">EMERGENCY SUPPORT</p><h1>ขอความช่วยเหลือ</h1><p className="muted">หากมีอาการฉุกเฉิน อย่ารอทำแบบประเมิน</p></div></div><div className="help-card"><div className="help-symbol">!</div><h2>เรียกครูหรือผู้ใหญ่ที่อยู่ใกล้ที่สุดทันที</h2><p>หากหมดสติ ชัก หายใจลำบาก แพ้รุนแรง หรือมีเลือดออกมาก ให้ขอความช่วยเหลือฉุกเฉิน</p><a href="tel:1669" className="call-button">โทร 1669</a><small>สายด่วนการแพทย์ฉุกเฉินประเทศไทย</small></div></>}
