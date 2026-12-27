@@ -32,3 +32,22 @@ fs.writeFileSync(
 );
 
 console.log("School MedSafe: generated pages/ from root-level source files.");
+
+// Copy the root-level API file into the generated
+// Next.js API route during dev/build preparation.
+
+const apiSource = path.join(root, "api-assessments.ts");
+const apiTarget = path.join(pagesDir, "api");
+
+if (!fs.existsSync(apiSource)) {
+  throw new Error("Missing root API file: api-assessments.ts");
+}
+
+fs.mkdirSync(apiTarget, { recursive: true });
+
+fs.copyFileSync(
+  apiSource,
+  path.join(apiTarget, "assessments.ts")
+);
+
+console.log("School MedSafe: generated API route successfully.");
