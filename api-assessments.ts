@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual, sign as rsaSign } from 'node:crypto';
 
 const SYMPTOMS: Record<string, string> = {
   fever: 'มีไข้ / ตัวร้อน',
@@ -15,46 +15,44 @@ const SYMPTOMS: Record<string, string> = {
 const COOKIE_NAME = 'medsafe_assessment_session';
 const SESSION_TTL_SECONDS = 30 * 60;
 const attempts = new Map<string, { count: number; resetAt: number }>();
+let cachedGoogleToken: { value: string; expiresAt: number } | null = null;
 
-type AssessmentSession = { studentId: string; exp: number; purpose: 'assessment' };
+type AssessmentSession = { studentCode: string; exp: number; purpose: 'assessment' };
 
-function allowed(ip: string, limit = 12) {
+function allowed(key: string, limit = 12) {
   const now = Date.now();
-  const current = attempts.get(ip);
-
+  const current = attempts.get(key);
   if (!current || current.resetAt <= now) {
-    attempts.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    attempts.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
     return true;
   }
-
   current.count++;
   return current.count <= limit;
 }
 
-function getConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const sessionSecret = process.env.MEDSAFE_SESSION_SECRET;
+function getSessionSecret() {
+  const secret = process.env.MEDSAFE_SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error('MEDSAFE_SESSION_SECRET is missing or too short');
+  return secret;
+}
 
-  if (!url || !key || !sessionSecret || sessionSecret.length < 32) {
-    throw new Error('Server configuration missing or invalid');
-  }
-
-  return { url: url.replace(/\/$/, ''), key, sessionSecret };
+function getGoogleConfig() {
+  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  const serviceEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
+  const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  const sheetName = process.env.GOOGLE_SHEETS_SHEET_NAME || 'ServiceRecords';
+  if (!spreadsheetId || !/^[A-Za-z0-9_-]+$/.test(spreadsheetId)) throw new Error('Google spreadsheet ID is missing or invalid');
+  if (!serviceEmail || !privateKey?.includes('BEGIN PRIVATE KEY')) throw new Error('Google service account credentials are missing');
+  return { spreadsheetId, serviceEmail, privateKey, sheetName };
 }
 
 function sameOrigin(req: NextApiRequest) {
   const origin = req.headers.origin;
   const hostHeader = req.headers['x-forwarded-host'] || req.headers.host;
   const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader;
-
   if (!origin || !host) return false;
-
-  try {
-    return new URL(origin).host.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
-  }
+  try { return new URL(origin).host.toLowerCase() === host.toLowerCase(); }
+  catch { return false; }
 }
 
 function signSession(session: AssessmentSession, secret: string) {
@@ -63,10 +61,9 @@ function signSession(session: AssessmentSession, secret: string) {
   return `${payload}.${signature}`;
 }
 
-function readCookie(req: NextApiRequest, name: string) {
-  const cookieHeader = req.headers.cookie || '';
-  const prefix = `${name}=`;
-  const item = cookieHeader.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
+function readCookie(req: NextApiRequest) {
+  const prefix = `${COOKIE_NAME}=`;
+  const item = (req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : null;
 }
 
@@ -74,28 +71,15 @@ function verifySession(token: string | null, secret: string): AssessmentSession 
   if (!token) return null;
   const [payload, signature, extra] = token.split('.');
   if (!payload || !signature || extra) return null;
-
   const expected = createHmac('sha256', secret).update(payload).digest();
-  let received: Buffer;
-  try {
-    received = Buffer.from(signature, 'base64url');
-  } catch {
-    return null;
-  }
+  const received = Buffer.from(signature, 'base64url');
   if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
-
   try {
     const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as AssessmentSession;
-    if (
-      typeof session.studentId !== 'string' ||
-      session.purpose !== 'assessment' ||
-      typeof session.exp !== 'number' ||
-      session.exp <= Math.floor(Date.now() / 1000)
-    ) return null;
+    if (typeof session.studentCode !== 'string' || session.purpose !== 'assessment' ||
+        typeof session.exp !== 'number' || session.exp <= Math.floor(Date.now() / 1000)) return null;
     return session;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 function setSessionCookie(res: NextApiResponse, token: string) {
@@ -108,48 +92,73 @@ function clearSessionCookie(res: NextApiResponse) {
   res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; SameSite=Strict; Path=/api/assessments; Max-Age=0${secure}`);
 }
 
-async function supabaseRequest(path: string, init: RequestInit = {}) {
-  const { url, key } = getConfig();
-  return fetch(`${url}/rest/v1/${path}`, {
-    ...init,
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      ...(init.headers || {})
-    },
-    cache: 'no-store'
-  });
+function base64url(value: string | Buffer) {
+  return Buffer.from(value).toString('base64url');
 }
 
-async function findActiveStudentId(studentCode: string) {
-  const query = new URLSearchParams({
-    student_code: `eq.${studentCode}`,
-    active: 'eq.true',
-    select: 'id',
-    limit: '2'
+async function getGoogleAccessToken(email: string, privateKey: string) {
+  if (cachedGoogleToken && cachedGoogleToken.expiresAt > Date.now() + 60_000) return cachedGoogleToken.value;
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64url(JSON.stringify({
+    iss: email,
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: now,
+    exp: now + 3600
+  }));
+  const unsigned = `${header}.${claim}`;
+  const signature = rsaSign('RSA-SHA256', Buffer.from(unsigned), privateKey).toString('base64url');
+  const assertion = `${unsigned}.${signature}`;
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    })
   });
-  const response = await supabaseRequest(`students?${query}`);
-  if (!response.ok) throw new Error('Student lookup failed');
-  const rows = await response.json() as Array<{ id: string }>;
-  return rows.length === 1 ? rows[0].id : null;
+  if (!response.ok) throw new Error('Google OAuth token request failed');
+  const data = await response.json() as { access_token?: string; expires_in?: number };
+  if (!data.access_token) throw new Error('Google OAuth response did not include an access token');
+  cachedGoogleToken = { value: data.access_token, expiresAt: Date.now() + (data.expires_in || 3600) * 1000 };
+  return data.access_token;
 }
 
-async function isStudentStillActive(studentId: string) {
-  const query = new URLSearchParams({
-    id: `eq.${studentId}`,
-    active: 'eq.true',
-    select: 'id',
-    limit: '1'
-  });
-  const response = await supabaseRequest(`students?${query}`);
-  if (!response.ok) throw new Error('Student status lookup failed');
-  const rows = await response.json() as Array<{ id: string }>;
-  return rows.length === 1;
+function safeCell(value: string) {
+  const cleaned = value.replace(/\u0000/g, '').slice(0, 5000);
+  return /^[=+\-@\t\r]/.test(cleaned) ? `'${cleaned}` : cleaned;
 }
 
-export const config = {
-  api: { bodyParser: { sizeLimit: '16kb' } }
-};
+async function appendToGoogleSheet(input: {
+  studentCode: string; symptom: string; details: string; emergency: boolean;
+}) {
+  const { spreadsheetId, serviceEmail, privateKey, sheetName } = getGoogleConfig();
+  const token = await getGoogleAccessToken(serviceEmail, privateKey);
+  const range = `${sheetName}!A:G`;
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+  const values = [[
+    new Date().toISOString(),
+    safeCell(input.studentCode),
+    safeCell(input.symptom),
+    safeCell(input.details),
+    input.emergency ? 'เร่งด่วน' : 'รอตรวจสอบ',
+    'รอผู้ดูแลตรวจสอบ',
+    'Student Health Portal'
+  ]];
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ majorDimension: 'ROWS', values })
+  });
+  if (!response.ok) {
+    // Do not return Google response details because they may contain internal configuration.
+    throw new Error(`Google Sheets append failed (${response.status})`);
+  }
+  return await response.json() as { updates?: { updatedRange?: string } };
+}
+
+export const config = { api: { bodyParser: { sizeLimit: '16kb' } } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -160,17 +169,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
-
   if (!sameOrigin(req)) return res.status(403).json({ error: 'คำขอไม่ถูกต้อง' });
 
   const forwarded = req.headers['x-forwarded-for'];
   const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0]) || req.socket.remoteAddress || 'unknown';
-  if (!allowed(ip.trim())) {
-    return res.status(429).json({ error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
-  }
+  if (!allowed(ip.trim(), 20)) return res.status(429).json({ error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
 
   try {
-    const { sessionSecret } = getConfig();
+    const sessionSecret = getSessionSecret();
     const action = req.body?.action;
 
     if (action === 'logout') {
@@ -183,14 +189,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!/^[A-Za-z0-9-]{3,30}$/.test(studentCode)) {
         return res.status(400).json({ error: 'กรุณากรอกรหัสนักเรียนให้ถูกต้อง' });
       }
-
-      const studentId = await findActiveStudentId(studentCode);
-      if (!studentId) {
-        return res.status(400).json({ error: 'ไม่สามารถเข้าสู่ระบบได้ กรุณาตรวจสอบรหัสนักเรียนหรือติดต่อครูผู้ดูแล' });
+      if (!allowed(`${ip.trim()}:${studentCode}`, 5)) {
+        return res.status(429).json({ error: 'ลองกรอกรหัสบ่อยเกินไป กรุณารอสักครู่' });
       }
-
       const session: AssessmentSession = {
-        studentId,
+        studentCode,
         exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
         purpose: 'assessment'
       };
@@ -200,52 +203,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (action !== 'submit') return res.status(400).json({ error: 'คำขอไม่ถูกต้อง' });
 
-    const token = readCookie(req, COOKIE_NAME);
-    const session = verifySession(token, sessionSecret);
+    const session = verifySession(readCookie(req), sessionSecret);
     if (!session) return res.status(401).json({ error: 'หมดเวลาการใช้งาน กรุณากรอกรหัสนักเรียนอีกครั้ง' });
-
-    if (!allowed(`${ip.trim()}:${session.studentId}`, 5)) {
+    if (!allowed(`${ip.trim()}:${session.studentCode}`, 5)) {
       return res.status(429).json({ error: 'ส่งแบบประเมินบ่อยเกินไป กรุณารอสักครู่' });
-    }
-
-    if (!(await isStudentStillActive(session.studentId))) {
-      clearSessionCookie(res);
-      return res.status(401).json({ error: 'บัญชีนักเรียนนี้ไม่สามารถใช้งานได้ กรุณาติดต่อครูผู้ดูแล' });
     }
 
     const symptomId = typeof req.body?.symptomId === 'string' ? req.body.symptomId : '';
     const symptomLabel = SYMPTOMS[symptomId];
     const details = typeof req.body?.details === 'string' ? req.body.details.trim() : '';
     const emergencyFlag = req.body?.emergencyFlag === true;
-
     if (!symptomLabel || !details || details.length > 3000) {
       return res.status(400).json({ error: 'ข้อมูลแบบประเมินไม่ครบถ้วนหรือยาวเกินกำหนด' });
     }
 
-    const response = await supabaseRequest('symptom_assessments', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation'
-      },
-      body: JSON.stringify({
-        student_id: session.studentId,
-        symptoms: [symptomLabel],
-        symptom_details: details,
-        emergency_flag: emergencyFlag,
-        assessment_status: 'pending'
-      })
+    const result = await appendToGoogleSheet({
+      studentCode: session.studentCode,
+      symptom: symptomLabel,
+      details,
+      emergency: emergencyFlag
     });
-
-    if (!response.ok) {
-      return res.status(502).json({ error: 'ไม่สามารถบันทึกข้อมูลได้ กรุณาติดต่อผู้ดูแล' });
-    }
-
-    const rows = await response.json() as Array<{ id: string; created_at: string }>;
-    if (!rows[0]) return res.status(502).json({ error: 'ระบบไม่ได้รับการยืนยันการบันทึกข้อมูล' });
-
-    return res.status(201).json({ id: rows[0].id, createdAt: rows[0].created_at });
-  } catch {
+    return res.status(201).json({
+      ok: true,
+      createdAt: new Date().toISOString(),
+      range: result.updates?.updatedRange || null
+    });
+  } catch (error) {
+    // Server logs keep a short diagnostic; never send credentials or provider response bodies to the browser.
+    console.error('School MedSafe assessment API error:', error instanceof Error ? error.message : 'unknown error');
     return res.status(500).json({ error: 'ระบบยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแล' });
   }
 }
