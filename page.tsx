@@ -21,7 +21,14 @@ const symptoms: Symptom[] = [
 const emergencySigns = ['หมดสติหรือปลุกไม่ตื่น', 'หายใจลำบาก / หายใจผิดปกติ', 'ชัก', 'เลือดออกมากหรือหยุดไม่ได้', 'หน้าบวม ลิ้นบวม หรือสงสัยแพ้รุนแรง', 'เจ็บหน้าอกรุนแรง'];
 
 export default function Home() {
-  const [view, setView] = useState<'home'|'assessment'|'result'|'profile'|'history'|'help'>('home');
+  const [view, setView] = useState<
+    'login'|'home'|'assessment'|'result'|'profile'|'history'|'help'
+  >('login');
+  const [loginInput, setLoginInput] = useState('');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [studentId, setStudentId] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
   const [selected, setSelected] = useState<Symptom | null>(null);
   const [age, setAge] = useState('');
   const [weight, setWeight] = useState('');
@@ -32,22 +39,107 @@ export default function Home() {
   const [redFlags, setRedFlags] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [records, setRecords] = useState<RequestRecord[]>([]);
-  const [studentId, setStudentId] = useState('DEMO-001');
-
   const emergency = redFlags.length > 0 || severity === 'severe';
   const validProfile = Number(age) > 0 && Number(age) < 100 && Number(weight) > 0 && Number(weight) < 300;
   const assessmentStatus = useMemo(() => emergency ? 'URGENT' : allergy !== 'no' || !validProfile ? 'REVIEW' : 'ADULT_REVIEW', [emergency, allergy, validProfile]);
+  async function login() {
+    const code = loginInput.trim();
 
+    if (!/^[A-Za-z0-9-]{3,30}$/.test(code)) {
+      setApiError('กรุณากรอกรหัสนักเรียนให้ถูกต้อง');
+      return;
+    }
+
+    setLoading(true);
+    setApiError('');
+
+    try {
+      const response = await fetch('/api/assessments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'verify',
+          studentCode: code,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'ไม่สามารถตรวจสอบรหัสนักเรียนได้');
+      }
+
+      setStudentId(code);
+      setIsLoggedIn(true);
+      setView('home');
+
+    } catch (error) {
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : 'เกิดข้อผิดพลาดในการเชื่อมต่อ'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+  
   function beginAssessment(item: Symptom) {
     setSelected(item); setAnswers({}); setRedFlags([]); setSeverity('mild'); setSubmitted(false); setView('assessment');
   }
-  function submitAssessment() {
-    if (!selected) return;
-    const id = `DEMO-${Date.now().toString().slice(-6)}`;
-    const status = emergency ? 'ส่งต่อด่วน' : 'รอผู้รับผิดชอบตรวจสอบ';
-    setRecords(prev => [{ id, date: new Date().toLocaleString('th-TH'), symptom: selected.label, status, note: 'ข้อมูลตัวอย่างในโหมดทดลอง' }, ...prev]);
-    setSubmitted(true); setView('result');
+  
+  async function submitAssessment() {
+    if (!selected || !isLoggedIn || loading) return;
+
+    const details = [
+      ...selected.questions.map(
+        (question, index) =>
+          `${question}: ${answers[String(index)]?.trim() || 'ไม่ได้ระบุ'}`
+      ),
+      `ระดับอาการ: ${severity}`,
+      `สัญญาณอันตราย: ${redFlags.length ? redFlags.join(', ') : 'ไม่มีการระบุ'}`,
+    ].join('\n');
+
+    setLoading(true);
+    setApiError('');
+
+    try {
+      const response = await fetch('/api/assessments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'submit',
+          studentCode: studentId,
+          symptomId: selected.id,
+          details,
+          emergencyFlag: emergency,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'ไม่สามารถบันทึกข้อมูลได้');
+      }
+
+      setSubmitted(true);
+      setView('result');
+
+    } catch (error) {
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : 'เกิดข้อผิดพลาดในการส่งข้อมูล'
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+  
   function reset() { setSelected(null); setView('home'); }
 
   return <main className="app-shell">
@@ -75,7 +167,13 @@ export default function Home() {
 
     <div className="layout">
       <aside className="sidebar">
-        <div className="student-card"><div className="avatar">น</div><div><b>นักเรียนตัวอย่าง</b><small>รหัส {studentId}</small></div></div>
+        <div className="student-card">
+          <div className="avatar">น</div>
+          <div>
+            <b>{isLoggedIn ? 'นักเรียน' : 'ยังไม่ได้เข้าสู่ระบบ'}</b>
+            <small>{isLoggedIn ? `รหัส ${studentId}` : 'กรุณาเข้าสู่ระบบ'}</small>
+          </div>
+        </div>
         <nav className="nav-list" aria-label="เมนูหลัก">
           <button className={view==='home'?'active':''} onClick={reset}>⌂ <span>หน้าหลัก</span></button>
           <button className={view==='profile'?'active':''} onClick={()=>setView('profile')}>♙ <span>ข้อมูลสุขภาพ</span></button>
@@ -86,6 +184,50 @@ export default function Home() {
       </aside>
 
       <section className="content">
+        {view === 'login' && (
+          <div className="form-card">
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">STUDENT LOGIN</p>
+                <h1>เข้าสู่ระบบนักเรียน</h1>
+                <p className="muted">
+                  กรุณากรอกรหัสนักเรียนเพื่อเริ่มส่งแบบประเมินอาการ
+                </p>
+              </div>
+             </div>
+
+             <label>
+              รหัสนักเรียน
+              <input
+                type="text"
+                value={loginInput}
+                onChange={e => setLoginInput(e.target.value)}
+                placeholder="กรอกรหัสนักเรียน"
+                autoComplete="off"
+              />
+            </label>
+
+            {apiError && (
+              <div className="info-box" role="alert">
+                {apiError}
+              </div>
+            )}
+
+            <button
+              className="primary-btn full"
+              onClick={login}
+              disabled={loading}
+            >
+              {loading ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบ →'}
+            </button>
+
+            <div className="info-box">
+              การเข้าสู่ระบบด้วยรหัสนักเรียนเพียงอย่างเดียว
+              อนุญาตให้ส่งแบบประเมินเท่านั้น
+              ไม่สามารถเปิดดูประวัติสุขภาพส่วนตัวได้
+            </div>
+          </div>
+        )}
         {view==='home' && <>
           <div className="page-heading"><div><p className="eyebrow">STUDENT PORTAL</p><h1>ห้องพยาบาลออนไลน์</h1><p className="muted">สวัสดี นักเรียน เลือกเมนูเพื่อเริ่มต้นใช้งาน</p></div><div className="date-chip">✦ ดูแลสุขภาพอย่างปลอดภัย</div></div>
           <div className="welcome-card"><div><span className="welcome-kicker">YOUR HEALTH MATTERS</span><h2>วันนี้รู้สึกไม่สบาย<br/>หรือมีอาการอะไรไหม?</h2><p>แจ้งอาการเพื่อให้ระบบช่วยเก็บข้อมูลเบื้องต้นและส่งต่อให้ผู้ดูแล</p><button className="primary-btn" onClick={()=>document.getElementById('symptom-list')?.scrollIntoView({behavior:'smooth'})}>เริ่มประเมินอาการ <span>→</span></button></div><div className="welcome-art">✚<span>♥</span></div></div>
@@ -101,6 +243,11 @@ export default function Home() {
             <div className="form-section"><h3>ข้อมูลพื้นฐาน</h3><div className="form-grid"><label>อายุ (ปี)<input type="number" min="1" max="99" placeholder="เช่น 15" value={age} onChange={e=>setAge(e.target.value)}/></label><label>น้ำหนัก (กิโลกรัม)<input type="number" min="1" max="299" step="0.1" placeholder="เช่น 48" value={weight} onChange={e=>setWeight(e.target.value)}/></label></div><label>ประวัติแพ้ยา<select value={allergy} onChange={e=>setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ยืนยันว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>{allergy==='yes'&&<label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e=>setAllergyDetail(e.target.value)} placeholder="ระบุเท่าที่ทราบ" rows={2}/></label>}</div>
             <div className="form-section"><h3>รายละเอียดอาการ</h3><label>ระดับอาการที่รู้สึก<select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>{selected.questions.map((q,i)=><label key={q}>{q}<input value={answers[String(i)]||''} onChange={e=>setAnswers(a=>({...a,[String(i)]:e.target.value}))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)"/></label>)}</div>
             <div className="form-section danger-section"><h3>ตรวจสอบสัญญาณอันตราย</h3><p className="muted">เลือกทุกข้อที่กำลังเกิดขึ้น หากไม่มีให้เว้นว่าง</p>{emergencySigns.map(flag=><label className="check-row" key={flag}><input type="checkbox" checked={redFlags.includes(flag)} onChange={e=>setRedFlags(a=>e.target.checked?[...a,flag]:a.filter(x=>x!==flag))}/><span>{flag}</span></label>)}</div>
+            {apiError && (
+              <div className="info-box" role="alert">
+                {apiError}
+              </div>
+            )}
             <div className="form-actions"><button className="secondary-btn" onClick={reset}>ยกเลิก</button><button className="primary-btn" onClick={submitAssessment}>ส่งข้อมูลให้ผู้ดูแลตรวจสอบ →</button></div>
           </div>
         </>}
