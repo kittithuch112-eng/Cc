@@ -21,7 +21,7 @@ const symptoms: Symptom[] = [
   { id: 'other', label: 'อื่น ๆ', icon: '💬', questions: ['โปรดอธิบายอาการหรือสิ่งที่ต้องการแจ้ง'] }
 ];
 
-const emergencySigns = ['หมดสติหรือปลุกไม่ตื่น', 'หายใจลำบาก / หายใจผิดปกติ', 'ชัก', 'เลือดออกมากหรือหยุดไม่ได้', 'หน้าบวม ลิ้นบวม หรือสงสัยแพ้รุนแรง', 'เจ็บหน้าอกรุนแรง'];
+const emergencySigns = ['หมดสติหรือปลุกไม่ตื่น', 'หายใจลำบาก / หายใจผิดปกติ', 'ชัก', 'เลือดออกมากหรือหยุดไม่ได้', 'หน้าบวม ลิ้นบวม หรือสงสัยแพ้รุนแรง', 'เจ็บหน้าอกรุนแรง', 'ปวดท้องรุนแรงหรือกดเจ็บมาก', 'อาเจียนต่อเนื่อง / ดื่มน้ำไม่ได้', 'เลือดกำเดาไหลหรือเลือดออกตามไรฟัน', 'อาเจียนเป็นเลือดหรือถ่ายดำ', 'ซึมลง กระสับกระส่าย มือเท้าเย็น หรือปัสสาวะน้อยมาก'];
 
 export default function Home() {
   const [view, setView] = useState<
@@ -33,12 +33,43 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState('');
   const [selected, setSelected] = useState<Symptom[]>([]);
+  const [ageYears, setAgeYears] = useState('');
+  const [weightKg, setWeightKg] = useState('');
+  const [chronicConditions, setChronicConditions] = useState('');
+  const [currentMedicines, setCurrentMedicines] = useState('');
   const [allergy, setAllergy] = useState('unknown');
   const [allergyDetail, setAllergyDetail] = useState('');
   const [severity, setSeverity] = useState('mild');
   const [answers, setAnswers] = useState<Record<string,string>>({});
   const [redFlags, setRedFlags] = useState<string[]>([]);
   const emergency = redFlags.length > 0 || severity === 'severe';
+  const hasFever = selected.some(item => item.id === 'fever_headache');
+  const urgentReview = emergency;
+  const allergyBlocksMedication = allergy !== 'no';
+  const requiresClinicianReview = urgentReview || allergyBlocksMedication || selected.some(item => ['other','stomach','period_pain','nausea'].includes(item.id));
+  const reviewMedicationOptions = selected.flatMap(item => {
+    if (item.id === 'fever_headache' || item.id === 'muscle_pain') return ['Acetaminophen (Paracetamol) — ต้องตรวจสอบข้อห้ามและขนาดยาจากแนวทางที่โรงเรียนอนุมัติ'];
+    if (item.id === 'bloating') return ['Simethicone — ต้องตรวจสอบสูตร ความแรง และสาเหตุของอาการก่อน'];
+    if (item.id === 'diarrhea') return ['ORS (สารละลายเกลือแร่) — ควรจัดหาและใช้ตามฉลาก/คำแนะนำบุคลากร'];
+    if (item.id === 'allergy' || item.id === 'runny_nose') return ['ยาบรรเทาอาการแพ้ — ต้องประเมินอาการง่วงซึมและข้อห้ามใช้ก่อน'];
+    if (item.id === 'nausea') return ['ยาบรรเทาคลื่นไส้ — ต้องประเมินสาเหตุและภาวะขาดน้ำก่อน'];
+    return [];
+  }).filter((item, index, all) => all.indexOf(item) === index);
+  const basicCareAdvice: Record<string, string> = {
+    fever_headache: 'พักผ่อน ดื่มน้ำ และวัดอุณหภูมิ หากไข้ร่วมกับปวดท้อง อาเจียนต่อเนื่อง เลือดออก หรือซึม ให้รีบพบแพทย์',
+    period_pain: 'พักและประคบอุ่นบริเวณท้องน้อย หากปวดรุนแรง เป็นลม หรือเลือดออกมากผิดปกติ ให้ผู้ดูแลประเมิน',
+    stomach: 'ระบุตำแหน่งและลักษณะอาการปวด หลีกเลี่ยงการซื้อยากินเอง หากปวดรุนแรงหรือปวดมากขึ้นให้พบแพทย์',
+    diarrhea: 'จิบน้ำสะอาดหรือ ORS ที่เตรียมตามฉลากทีละน้อย หากถ่ายเป็นเลือด ซึม หรือดื่มน้ำไม่ได้ให้พบแพทย์',
+    bloating: 'รับประทานอาหารมื้อเล็กและสังเกตอาหารกระตุ้น หากปวดท้องมาก อาเจียน หรือไม่ถ่าย/ไม่ผายลมให้รีบประเมิน',
+    wound: 'ให้ผู้ใหญ่ช่วยล้างแผลและปิดแผลสะอาด กดห้ามเลือดต่อเนื่อง หากแผลลึก เลือดไม่หยุด หรือมีสิ่งแปลกปลอมให้ส่งต่อ',
+    allergy: 'หลีกเลี่ยงสิ่งกระตุ้นและเฝ้าระวังอาการ หากหน้าหรือลิ้นบวม หรือหายใจลำบากให้โทร 1669',
+    nausea: 'จิบน้ำหรือ ORS ทีละน้อย หากอาเจียนต่อเนื่อง มีเลือดปน ปวดท้องรุนแรง หรือปัสสาวะน้อยให้พบแพทย์',
+    runny_nose: 'พักผ่อน ดื่มน้ำ และใช้ผลิตภัณฑ์น้ำเกลือที่เหมาะสมตามฉลาก หลีกเลี่ยงการใช้ยาร่วมกันเอง',
+    cough: 'ดื่มน้ำ พักผ่อน และหลีกเลี่ยงควัน หากหอบ เจ็บหน้าอก หรือหายใจลำบากให้รีบขอความช่วยเหลือ',
+    muscle_pain: 'พักบริเวณที่ปวดและหลีกเลี่ยงกิจกรรมที่ทำให้อาการมากขึ้น หากบวมมาก อ่อนแรง หรือมีไข้ร่วมให้ประเมิน',
+    other: 'ติดต่อครูหรือผู้ดูแลห้องพยาบาลเพื่อประเมินอาการก่อนใช้ยา'
+  };
+  const selectedCareAdvice = selected.map(item => ({ id: item.id, label: item.label, advice: basicCareAdvice[item.id] }));
   async function login() {
     const code = loginInput.trim();
 
@@ -99,7 +130,26 @@ export default function Home() {
   async function submitAssessment() {
     if (selected.length === 0 || !isLoggedIn || loading) return;
 
+    const age = Number(ageYears);
+    const weight = Number(weightKg);
+    if (!Number.isFinite(age) || age < 10 || age > 25) {
+      setApiError('กรุณากรอกอายุ 10–25 ปีให้ถูกต้อง หากอายุนอกช่วงนี้ให้ติดต่อผู้ดูแล');
+      return;
+    }
+    if (!Number.isFinite(weight) || weight < 20 || weight > 200) {
+      setApiError('กรุณากรอกน้ำหนัก 20–200 กิโลกรัมให้ถูกต้อง');
+      return;
+    }
+    if (allergy === 'yes' && !allergyDetail.trim()) {
+      setApiError('กรุณาระบุชื่อยาหรืออาการแพ้ยาเท่าที่ทราบ');
+      return;
+    }
+
     const details = [
+      `อายุ: ${age} ปี`,
+      `น้ำหนัก: ${weight} กิโลกรัม`,
+      `โรคประจำตัว: ${chronicConditions.trim() || 'ไม่ได้ระบุ'}`,
+      `ยาที่ใช้อยู่: ${currentMedicines.trim() || 'ไม่ได้ระบุ'}`,
       ...selected.flatMap(item => [
         `อาการ: ${item.label}`,
         ...item.questions.map((question, index) =>
@@ -147,7 +197,7 @@ export default function Home() {
     }
   }
   
-  function reset() { setSelected([]); setAnswers({}); setRedFlags([]); setApiError(''); setView(isLoggedIn ? 'home' : 'login'); }
+  function reset() { setSelected([]); setAnswers({}); setRedFlags([]); setAgeYears(''); setWeightKg(''); setChronicConditions(''); setCurrentMedicines(''); setAllergy('unknown'); setAllergyDetail(''); setSeverity('mild'); setApiError(''); setView(isLoggedIn ? 'home' : 'login'); }
 
   async function logout() {
     try {
@@ -162,6 +212,8 @@ export default function Home() {
       setLoginInput('');
       setSelected([]);
       setAnswers({});
+      setAgeYears(''); setWeightKg(''); setChronicConditions(''); setCurrentMedicines('');
+      setAllergy('unknown'); setAllergyDetail('');
       setRedFlags([]);
       setApiError('');
       setView('login');
@@ -269,7 +321,17 @@ export default function Home() {
           <div className="form-card"><div className="selected-symptom"><span>✚</span><div><small>อาการที่เลือก ({selected.length})</small><b>{selected.map(item=>`${item.icon} ${item.label}`).join(' · ')}</b></div></div>
             {selected.some(item=>item.id==='wound') && <div className="info-box" role="note"><b>การปฐมพยาบาลเบื้องต้นเมื่อเป็นแผล</b><br/>1. แจ้งครูหรือผู้ใหญ่ที่อยู่ใกล้ตัวให้ช่วยดูแล<br/>2. หากมีเลือดออก ให้ใช้ผ้าก๊อซหรือผ้าสะอาดกดบริเวณแผลอย่างต่อเนื่อง<br/>3. หากเป็นแผลเล็กและเลือดหยุดแล้ว สามารถล้างด้วยน้ำสะอาดและปิดด้วยผ้าปิดแผลสะอาด โดยให้ผู้ใหญ่ช่วยดูแล<br/>4. หากเลือดออกมาก แผลลึก มีสิ่งแปลกปลอมฝัง หรือสงสัยบาดเจ็บรุนแรง อย่าดึงสิ่งแปลกปลอมออกเอง ให้รีบเรียกครูและขอความช่วยเหลือทันที</div>}
             {selected.some(item=>item.id==='other') && <div className="info-box" role="note"><b>อาการอื่น ๆ:</b> กรุณาติดต่ออาจารย์หรือครูที่ดูแลโดยตรง เพื่อแจ้งอาการและขอความช่วยเหลือ</div>}
-            <div className="form-section"><h3>ข้อมูลที่จำเป็นต่อการตรวจสอบ</h3><label>ประวัติแพ้ยา<select value={allergy} onChange={e=>setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>{allergy==='yes'&&<label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e=>setAllergyDetail(e.target.value)} placeholder="ระบุเท่าที่ทราบ" rows={2} maxLength={500}/></label>}<p className="muted">กรุณาระบุข้อมูลตามที่ทราบจริง หากไม่แน่ใจให้เลือก “ไม่ทราบ”</p></div>
+            <div className="form-section"><h3>ข้อมูลพื้นฐานสำหรับประเมินความปลอดภัย</h3>
+              <div className="form-grid">
+                <label>อายุ (ปี)<input type="number" min="10" max="25" step="1" value={ageYears} onChange={e=>setAgeYears(e.target.value)} placeholder="เช่น 15" required/></label>
+                <label>น้ำหนัก (กิโลกรัม)<input type="number" min="20" max="200" step="0.1" value={weightKg} onChange={e=>setWeightKg(e.target.value)} placeholder="เช่น 48" required/></label>
+              </div>
+              <label>โรคประจำตัว (ถ้ามี)<textarea value={chronicConditions} onChange={e=>setChronicConditions(e.target.value)} placeholder="เช่น หอบหืด โรคตับ โรคไต หรือไม่มี/ไม่ทราบ" rows={2} maxLength={500}/></label>
+              <label>ยาหรือผลิตภัณฑ์ที่กำลังใช้อยู่ (ถ้ามี)<textarea value={currentMedicines} onChange={e=>setCurrentMedicines(e.target.value)} placeholder="ระบุชื่อยา ขนาด หรือสมุนไพรที่ใช้อยู่ (ถ้าทราบ)" rows={2} maxLength={500}/></label>
+              <label>ประวัติแพ้ยา<select value={allergy} onChange={e=>setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>
+              {allergy==='yes'&&<label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e=>setAllergyDetail(e.target.value)} placeholder="ระบุชื่อยาและอาการที่เคยเกิด (ถ้าทราบ)" rows={2} maxLength={500}/></label>}
+              <p className="muted">ข้อมูลอายุและน้ำหนักจำเป็นต่อการตรวจสอบ แต่ระบบนี้ยังไม่คำนวณหรืออนุมัติขนาดยาให้นักเรียนโดยอัตโนมัติ</p>
+            </div>
             <div className="form-section"><h3>รายละเอียดอาการ</h3><label>ระดับอาการที่รู้สึก<select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>{selected.map(item=><div className="symptom-question-group" key={item.id}><h4>{item.icon} {item.label}</h4>{item.questions.map((q,i)=>{const key=`${item.id}:${i}`;return <label key={key}>{q}<input value={answers[key]||''} onChange={e=>setAnswers(a=>({...a,[key]:e.target.value}))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)" maxLength={500}/></label>})}</div>)}</div>
             <div className="form-section danger-section"><h3>ตรวจสอบสัญญาณอันตราย</h3><p className="muted">เลือกทุกข้อที่กำลังเกิดขึ้น หากไม่มีให้เว้นว่าง</p>{emergencySigns.map(flag=><label className="check-row" key={flag}><input type="checkbox" checked={redFlags.includes(flag)} onChange={e=>setRedFlags(a=>e.target.checked?[...a,flag]:a.filter(x=>x!==flag))}/><span>{flag}</span></label>)}</div>
             {apiError && (
@@ -283,7 +345,16 @@ export default function Home() {
 
         {view==='result' && <>
           <div className="page-heading"><div><p className="eyebrow">ASSESSMENT RESULT</p><h1>รับข้อมูลเรียบร้อย</h1><p className="muted">ระบบได้รับแบบประเมินแล้ว โปรดรอผู้ดูแลตรวจสอบ</p></div></div>
-          <div className="result-card"><div className="result-icon">{emergency?'!':'✓'}</div><h2>{emergency?'ต้องขอความช่วยเหลือทันที':'รอผู้รับผิดชอบตรวจสอบ'}</h2><p>{emergency?'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669':'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p><div className="result-detail"><span>อาการ</span><b>{selected.map(item=>item.label).join(' · ')}</b><span>สถานะ</span><b>{emergency?'URGENT':'ADULT REVIEW REQUIRED'}</b><span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b></div><div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div><button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button></div>
+          <div className="result-card"><div className="result-icon">{emergency?'!':'✓'}</div><h2>{emergency?'ต้องขอความช่วยเหลือทันที':'รอผู้รับผิดชอบตรวจสอบ'}</h2><p>{emergency?'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669':'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p><div className="result-detail"><span>อาการ</span><b>{selected.map(item=>item.label).join(' · ')}</b><span>อายุ / น้ำหนัก</span><b>{ageYears} ปี / {weightKg} กก.</b><span>สถานะ</span><b>{emergency?'URGENT':'ADULT REVIEW REQUIRED'}</b><span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b></div>
+            <div className={`clinical-guidance ${urgentReview?'guidance-danger':requiresClinicianReview?'guidance-warning':'guidance-info'}`}>
+              <h3>{urgentReview?'ต้องได้รับการช่วยเหลือเร่งด่วน':allergyBlocksMedication?'ต้องตรวจสอบประวัติแพ้ยาก่อน':'แนวทางดูแลเบื้องต้น (รอผู้รับผิดชอบตรวจสอบ)'}</h3>
+              <p>{urgentReview?'หยุดการพิจารณายา เรียกครูหรือผู้ใหญ่ทันที และประสานหน่วยฉุกเฉิน 1669 เมื่อจำเป็น':allergyBlocksMedication?'ระบบยังไม่แสดงตัวเลือกยา เนื่องจากประวัติแพ้ยายังไม่ยืนยันหรือมีประวัติแพ้ยา':'แนวทางต่อไปนี้เป็นรายการเพื่อให้บุคลากรตรวจสอบ ไม่ใช่คำสั่งใช้ยา'}</p>
+              <b>การดูแลเบื้องต้น</b><ul>{selectedCareAdvice.map(item=><li key={item.id}><strong>{item.label}:</strong> {item.advice}</li>)}</ul>
+              {reviewMedicationOptions.length>0 && !urgentReview && !allergyBlocksMedication && <><b>รายการที่อาจเกี่ยวข้องกับอาการ (รอตรวจสอบ)</b><ul>{reviewMedicationOptions.map(item=><li key={item}>{item}</li>)}</ul></>}
+              {hasFever && <div className="clinical-alert"><b>ข้อควรระวังเรื่องไข้เลือดออก</b><p>หากมีไข้ร่วมกับปวดท้อง อาเจียนต่อเนื่อง เลือดออก ซึม หรือมือเท้าเย็น ต้องรับการประเมินทันที และหลีกเลี่ยง Ibuprofen / Mefenamic acid / Aspirin เมื่อสงสัยโรคจากไวรัสเดงกีหรือ arboviral disease ตามแนวทาง WHO</p></div>}
+              <p className="clinical-footnote">ไม่มีการคำนวณขนาดยา/ความถี่ใช้ยาอัตโนมัติ การใช้ยาทุกครั้งต้องตรวจสอบฉลากผลิตภัณฑ์จริง ประวัติสุขภาพ ปฏิกิริยาระหว่างยา และได้รับอนุมัติจากบุคลากรที่รับผิดชอบ</p>
+            </div>
+            <div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div><button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button></div>
         </>}
 
         {view==='help' && <><div className="page-heading"><div><p className="eyebrow">EMERGENCY SUPPORT</p><h1>ขอความช่วยเหลือ</h1><p className="muted">หากมีอาการฉุกเฉิน อย่ารอทำแบบประเมิน</p></div></div><div className="help-card"><div className="help-symbol">!</div><h2>เรียกครูหรือผู้ใหญ่ที่อยู่ใกล้ที่สุดทันที</h2><p>หากหมดสติ ชัก หายใจลำบาก แพ้รุนแรง หรือมีเลือดออกมาก ให้ขอความช่วยเหลือฉุกเฉิน</p><a href="tel:1669" className="call-button">โทร 1669</a><small>สายด่วนการแพทย์ฉุกเฉินประเทศไทย</small></div></>}

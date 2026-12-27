@@ -8,3 +8,18 @@
 /* Multi-symptom selection */
 .symptom-card.selected{border:2px solid #1684b1;background:#f0f9fd;box-shadow:0 0 0 3px #dff1f9}.symptom-card.selected .card-arrow{color:#0878a6;font-weight:900;font-size:17px}.selection-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:13px 15px;background:#f5f9fb;border:1px solid var(--line);border-radius:11px;color:#557184;font-size:12px;font-weight:700}.selection-actions .primary-btn{background:var(--navy);color:white}.primary-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}.symptom-question-group{display:grid;gap:12px;padding:14px;background:#f8fbfd;border:1px solid #e3edf2;border-radius:10px}.symptom-question-group h4{margin:0;color:#176b91;font-size:12px}
 @media(max-width:520px){.selection-actions{align-items:stretch;flex-direction:column}.selection-actions .primary-btn{width:100%}}
+
+/* Student safety assessment fields and clinical review result */
+.clinical-guidance{margin:18px 0;padding:18px;border:1px solid #dceaf1;border-radius:12px;text-align:left;background:#f5fafc;font-size:11px;line-height:1.8}
+.clinical-guidance h3{margin:0 0 7px;font-size:14px;color:#195f80}
+.clinical-guidance p{margin:5px 0;color:#526b7b}
+.clinical-guidance ul{margin:7px 0;padding-left:20px;color:#31566b}
+.clinical-guidance li{margin:5px 0}
+.guidance-warning{background:#fff9ed;border-color:#f0dfbd}
+.guidance-warning h3{color:#94651e}
+.guidance-danger{background:#fff4f1;border-color:#efcfc6}
+.guidance-danger h3{color:#a53f30}
+.guidance-info{background:#f1f9fc}
+.clinical-alert{margin-top:12px;padding:12px;border-radius:9px;background:#fff1ed;border:1px solid #f0d4cc}
+.clinical-alert b{color:#a14432}
+.clinical-footnote{border-top:1px solid #dce8ed;padding-top:10px;margin-top:12px!important;font-size:10px;color:#718596!important}

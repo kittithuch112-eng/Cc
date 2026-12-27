@@ -72,3 +72,9 @@ This archive contains the student assessment portal and its API only. It does no
 The student portal now allows selecting multiple symptoms on the home screen before continuing to the assessment form. Each selected symptom displays its own follow-up questions, and the submission API validates and accepts a list of symptom IDs. The selected symptom labels are stored together in the existing assessment destination.
 
 Google Sheets credentials and live submission have not been configured or tested as part of this update. The student-code verification and symptom-selection interface can be reviewed independently; successful persistence still depends on configuring the existing server-side destination.
+
+## Medication guidance prototype (draft)
+
+The student assessment now collects age, weight, allergy status, chronic conditions, and current medicines. The result screen provides symptom-based self-care guidance and routes medicine candidates to responsible staff review. It does **not** calculate or display a student-specific dose, authorize dispensing, or replace a pharmacist/clinician-approved protocol. See `MEDICATION-GUIDANCE-DRAFT.md` for the current draft rules, stock verification list, and references.
+
+Before production, the school must have a responsible healthcare professional review and approve product-specific protocols and the complete workflow. Google Sheets submission still requires the server-side environment variables described in `.env.example`.
