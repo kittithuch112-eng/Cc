@@ -51,3 +51,18 @@ fs.copyFileSync(
 );
 
 console.log("School MedSafe: generated API route successfully.");
+
+
+const staffApiSource = path.join(root, "api-staff.ts");
+
+if (!fs.existsSync(staffApiSource)) {
+  throw new Error("Missing root API file: api-staff.ts");
+}
+
+fs.copyFileSync(
+  staffApiSource,
+  path.join(apiTarget, "staff.ts")
+);
+
+console.log("School MedSafe: generated staff API successfully.");
+
