@@ -6,6 +6,18 @@ import pharmacyLogo from './walailak-pharmacy-logo.png';
 import { supabase } from './Supabase';
 
 type Symptom = { id: string; label: string; icon: string; questions: string[] };
+type StaffProfile = {
+  id: string;
+  fullName: string;
+  role: 'admin' | 'nurse' | 'teacher' | 'pharmacist';
+};
+
+const roleLabels: Record<string, string> = {
+  admin: 'ผู้ดูแลระบบ',
+  nurse: 'พยาบาล',
+  teacher: 'ครู',
+  pharmacist: 'เภสัชกร'
+};
 
 const symptoms: Symptom[] = [
   { id: 'fever_headache', label: 'ไข้ / ปวดหัว', icon: '🌡️', questions: ['เริ่มมีอาการตั้งแต่เมื่อใด', 'วัดอุณหภูมิได้เท่าใด (ถ้าทราบ)', 'มีหนาวสั่น อาเจียน หรือหายใจลำบากร่วมด้วยหรือไม่'] },
@@ -26,8 +38,12 @@ const emergencySigns = ['หมดสติหรือปลุกไม่ต�
 
 export default function Home() {
   const [view, setView] = useState<
-    'login'|'home'|'assessment'|'result'|'help'
-  >('login');
+    'portal' | 'login' | 'home' | 'assessment' |
+    'result' | 'help' | 'staff-login' | 'staff-dashboard'
+  >('portal');
+  const [staffEmail, setStaffEmail] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(null);
   const [loginInput, setLoginInput] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [studentId, setStudentId] = useState('');
@@ -78,6 +94,73 @@ export default function Home() {
       setApiError('กรุณากรอกรหัสนักเรียนให้ถูกต้อง');
       return;
     }
+    
+  async function staffLogin() {
+    if (!staffEmail.trim() || !staffPassword) {
+      setApiError('กรุณากรอกอีเมลและรหัสผ่าน');
+      return;
+    }
+
+    setLoading(true);
+    setApiError('');
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: staffEmail.trim(),
+        password: staffPassword
+      });
+
+      if (error || !data.session) {
+        throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+      }
+
+      const response = await fetch('/api/staff', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${data.session.access_token}`
+        },
+        body: JSON.stringify({ action: 'profile' })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.staff) {
+        await supabase.auth.signOut();
+        throw new Error(
+          result.error || 'บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบเจ้าหน้าที่'
+        );
+      }
+
+      setStaffProfile(result.staff);
+      setStaffPassword('');
+      setView('staff-dashboard');
+
+    } catch (error) {
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ'
+      );
+    } finally {
+    setLoading(false);
+    }
+  }
+
+  async function staffLogout() {
+    setLoading(true);
+
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      setStaffProfile(null);
+      setStaffEmail('');
+      setStaffPassword('');
+      setApiError('');
+      setView('portal');
+      setLoading(false);
+    }
+  }
 
     setLoading(true);
     setApiError('');
@@ -198,7 +281,25 @@ export default function Home() {
     }
   }
   
-  function reset() { setSelected([]); setAnswers({}); setRedFlags([]); setAgeYears(''); setWeightKg(''); setChronicConditions(''); setCurrentMedicines(''); setAllergy('unknown'); setAllergyDetail(''); setSeverity('mild'); setApiError(''); setView(isLoggedIn ? 'home' : 'login'); }
+  function reset() {
+    setSelected([]);
+    setAnswers({});
+    setRedFlags([]);
+    setAgeYears('');
+    setWeightKg('');
+    setChronicConditions('');
+    setCurrentMedicines('');
+    setAllergy('unknown');
+    setAllergyDetail('');
+    setSeverity('mild');
+    setApiError('');
+
+    if (staffProfile) {
+      setView('staff-dashboard');
+    } else {
+      setView(isLoggedIn ? 'home' : 'portal');
+    }
+  }
 
   async function logout() {
     try {
@@ -217,7 +318,7 @@ export default function Home() {
       setAllergy('unknown'); setAllergyDetail('');
       setRedFlags([]);
       setApiError('');
-      setView('login');
+      setView('portal');
     }
   }
 
@@ -247,14 +348,43 @@ export default function Home() {
     <div className="layout">
       <aside className="sidebar">
         <div className="student-card">
-          <div className="avatar">น</div>
+          <div className="avatar">
+            {staffProfile ? 'จ' : isLoggedIn ? 'น' : '?'}
+          </div>
+
           <div>
-            <b>{isLoggedIn ? 'นักเรียน' : 'ยังไม่ได้เข้าสู่ระบบ'}</b>
-            <small>{isLoggedIn ? `รหัส ${studentId}` : 'กรุณาเข้าสู่ระบบ'}</small>
+            <b>
+              {staffProfile
+                ? staffProfile.fullName
+                : isLoggedIn
+                  ? 'นักเรียน'
+                  : 'ยังไม่ได้เข้าสู่ระบบ'}
+            </b>
+
+            <small>
+              {staffProfile
+                ? roleLabels[staffProfile.role] || staffProfile.role
+                : isLoggedIn
+                  ? `รหัส ${studentId}`
+                  : 'กรุณาเข้าสู่ระบบ'}
+            </small>
           </div>
         </div>
         <nav className="nav-list" aria-label="เมนูหลัก">
           {isLoggedIn && <button className={view==='home'?'active':''} onClick={reset}>⌂ <span>หน้าหลัก</span></button>}
+          {staffProfile && (
+            <button
+              className={view === 'staff-dashboard' ? 'active' : ''}
+              onClick={() => setView('staff-dashboard')}
+            >
+              ⌂ <span>หน้าหลักเจ้าหน้าที่</span>
+            </button>
+          )}
+          {staffProfile && (
+            <button onClick={staffLogout}>
+              ↪ <span>ออกจากระบบเจ้าหน้าที่</span>
+            </button>
+          )}
           <button className={view==='help'?'active':''} onClick={()=>setView('help')}>♡ <span>ขอความช่วยเหลือ</span></button>
           {isLoggedIn && <button onClick={logout}>↪ <span>ออกจากระบบ</span></button>}
         </nav>
@@ -262,6 +392,55 @@ export default function Home() {
       </aside>
 
       <section className="content">
+        {view === 'portal' && (
+          <div className="form-card">
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">WELCOME TO SCHOOL MEDSAFE</p>
+                <h1>ห้องพยาบาลออนไลน์</h1>
+                <p className="muted">
+                  กรุณาเลือกประเภทผู้ใช้งานเพื่อเข้าสู่ระบบ
+                </p>
+              </div>
+            </div>
+
+            <div className="portal-options">
+              <button
+                type="button"
+                className="portal-option"
+                onClick={() => {
+                  setApiError('');
+                  setView('login');
+                }}
+              >
+                <span className="portal-icon">🎓</span>
+                <b>นักเรียน</b>
+                <small>เข้าสู่ระบบเพื่อประเมินอาการและส่งข้อมูลให้ผู้ดูแล</small>
+                <strong>เข้าสู่ระบบนักเรียน →</strong>
+              </button>
+
+              <button
+                type="button"
+                className="portal-option"
+                onClick={() => {
+                  setApiError('');
+                  setView('staff-login');
+                }}
+              >
+                <span className="portal-icon">🩺</span>
+                <b>เจ้าหน้าที่</b>
+                <small>สำหรับครู พยาบาล เภสัชกร และผู้ดูแลระบบ</small>
+                <strong>เข้าสู่ระบบเจ้าหน้าที่ →</strong>
+              </button>
+            </div>
+
+            <div className="info-box">
+              ระบบนี้ใช้สำหรับคัดกรองอาการและส่งข้อมูลให้ผู้รับผิดชอบตรวจสอบ
+              ไม่ใช่ระบบวินิจฉัยโรคหรืออนุมัติการจ่ายยา
+            </div>
+          </div>
+        )}
+
         {view === 'login' && (
           <div className="form-card">
             <div className="page-heading">
@@ -307,6 +486,137 @@ export default function Home() {
             </div>
           </div>
         )}
+        
+        {view === 'staff-login' && (
+          <div className="form-card">
+            <button
+              className="back-link"
+              onClick={() => {
+                setApiError('');
+                setView('portal');
+              }}
+            >
+              ← กลับไปเลือกประเภทผู้ใช้งาน
+            </button>
+
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">STAFF LOGIN</p>
+                <h1>เข้าสู่ระบบเจ้าหน้าที่</h1>
+                <p className="muted">
+                  ใช้บัญชีเจ้าหน้าที่ที่ผู้ดูแลระบบกำหนดไว้
+                </p>
+              </div>
+            </div>
+
+            <label>
+              อีเมล
+              <input
+                type="email"
+                value={staffEmail}
+                onChange={e => setStaffEmail(e.target.value)}
+                placeholder="กรอกอีเมลเจ้าหน้าที่"
+                autoComplete="username"
+              />
+            </label>
+
+            <label>
+              รหัสผ่าน
+              <input
+                type="password"
+                value={staffPassword}
+                onChange={e => setStaffPassword(e.target.value)}
+                placeholder="กรอกรหัสผ่าน"
+                autoComplete="current-password"
+              />
+            </label>
+
+            {apiError && (
+              <div className="info-box" role="alert">
+                {apiError}
+              </div>
+            )}
+
+            <button
+              className="primary-btn full"
+              onClick={staffLogin}
+              disabled={loading}
+            >
+              {loading ? 'กำลังตรวจสอบสิทธิ์...' : 'เข้าสู่ระบบเจ้าหน้าที่ →'}
+            </button>
+
+            <div className="info-box">
+              ระบบจะตรวจสอบบัญชี Supabase และสถานะการเปิดใช้งานของเจ้าหน้าที่
+              ก่อนอนุญาตให้เข้าสู่ระบบ
+            </div>
+          </div>
+        )}
+
+        
+        {view === 'staff-dashboard' && staffProfile && (
+          <>
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">STAFF PORTAL</p>
+                <h1>ระบบจัดการห้องพยาบาล</h1>
+                <p className="muted">
+                  ยินดีต้อนรับ {staffProfile.fullName}
+                </p>
+              </div>
+              <div className="date-chip">
+                {roleLabels[staffProfile.role] || staffProfile.role}
+              </div>
+            </div>
+
+            <div className="welcome-card">
+              <div>
+                <span className="welcome-kicker">SCHOOL MEDSAFE STAFF</span>
+                <h2>ระบบดูแลสุขภาพนักเรียน</h2>
+                <p>
+                  พื้นที่สำหรับเจ้าหน้าที่ที่ได้รับอนุญาต
+                  เพื่อดำเนินงานด้านห้องพยาบาลและความปลอดภัยในการใช้ยา
+                </p>
+              </div>
+              <div className="welcome-art">✚</div>
+            </div>
+
+            <div className="section-title">
+              <div>
+                <h2>ข้อมูลบัญชีเจ้าหน้าที่</h2>
+                <p className="muted">ตรวจสอบข้อมูลบัญชีที่เข้าสู่ระบบ</p>
+              </div>
+            </div>
+
+            <div className="form-card">
+              <div className="result-detail">
+                <span>ชื่อเจ้าหน้าที่</span>
+                <b>{staffProfile.fullName}</b>
+
+                <span>บทบาท</span>
+                <b>{roleLabels[staffProfile.role] || staffProfile.role}</b>
+
+                <span>สถานะ</span>
+                <b>เข้าสู่ระบบสำเร็จ</b>
+              </div>
+
+              <div className="info-box">
+                ขณะนี้ระบบได้ตรวจสอบสิทธิ์เจ้าหน้าที่แล้ว
+                ขั้นตอนถัดไปจะเชื่อมหน้ารายการแบบประเมินจาก Google Sheets
+                และระบบตรวจสอบสถานะการประเมิน
+              </div>
+
+              <button
+                className="secondary-btn"
+                onClick={staffLogout}
+                disabled={loading}
+              >
+                ออกจากระบบ
+              </button>
+            </div>
+          </>
+        )}
+
+
         {view==='home' && <>
           <div className="page-heading"><div><p className="eyebrow">STUDENT PORTAL</p><h1>ห้องพยาบาลออนไลน์</h1><p className="muted">สวัสดี นักเรียน เลือกเมนูเพื่อเริ่มต้นใช้งาน</p></div><div className="date-chip">✦ ดูแลสุขภาพอย่างปลอดภัย</div></div>
           <div className="welcome-card"><div><span className="welcome-kicker">YOUR HEALTH MATTERS</span><h2>วันนี้รู้สึกไม่สบาย<br/>หรือมีอาการอะไรไหม?</h2><p>แจ้งอาการเพื่อให้ระบบช่วยเก็บข้อมูลเบื้องต้นและส่งต่อให้ผู้ดูแล</p><button className="primary-btn" onClick={()=>document.getElementById('symptom-list')?.scrollIntoView({behavior:'smooth'})}>เริ่มประเมินอาการ <span>→</span></button></div><div className="welcome-art">✚<span>♥</span></div></div>
