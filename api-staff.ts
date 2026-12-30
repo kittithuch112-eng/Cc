@@ -9,7 +9,9 @@ export default async function handler(
   res: NextApiResponse
 ) {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    return res.status(405).json({
+      error: 'Method not allowed'
+    });
   }
 
   try {
@@ -19,7 +21,9 @@ export default async function handler(
       : '';
 
     if (!token) {
-      return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบใหม่' });
+      return res.status(401).json({
+        error: 'กรุณาเข้าสู่ระบบใหม่'
+      });
     }
 
     const {
@@ -28,7 +32,9 @@ export default async function handler(
     } = await supabaseAdmin.auth.getUser(token);
 
     if (authError || !user) {
-      return res.status(401).json({ error: 'บัญชีเข้าสู่ระบบไม่ถูกต้อง' });
+      return res.status(401).json({
+        error: 'บัญชีเข้าสู่ระบบไม่ถูกต้อง'
+      });
     }
 
     const { data: staff, error: staffError } = await supabaseAdmin
