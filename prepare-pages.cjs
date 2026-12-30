@@ -45,13 +45,32 @@ if (!fs.existsSync(apiSource)) {
 
 fs.mkdirSync(apiTarget, { recursive: true });
 
+
 fs.copyFileSync(
   apiSource,
   path.join(apiTarget, "assessments.ts")
 );
 
-console.log("School MedSafe: generated API route successfully.");
+// Generate staff API route
+const staffApiSource = path.join(root, "api-staff.ts");
 
+if (!fs.existsSync(staffApiSource)) {
+  throw new Error("Missing root API file: api-staff.ts");
+}
+
+const staffApiCode = fs.readFileSync(staffApiSource, "utf8")
+  .replace(
+    /from (['"])\.\/supabase-server\1/g,
+    'from "../../supabase-server"'
+  );
+
+fs.writeFileSync(
+  path.join(apiTarget, "staff.ts"),
+  staffApiCode,
+  "utf8"
+);
+
+console.log("School MedSafe: generated assessment and staff APIs successfully.");
 
 const staffApiSource = path.join(root, "api-staff.ts");
 
