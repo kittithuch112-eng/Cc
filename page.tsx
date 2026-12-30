@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import schoolLogo from './phromkhiri-school-logo.jpeg';
 import pharmacyLogo from './walailak-pharmacy-logo.png';
+import { supabase } from './Supabase';
 
 type Symptom = { id: string; label: string; icon: string; questions: string[] };
 
