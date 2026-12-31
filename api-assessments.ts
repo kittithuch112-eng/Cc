@@ -331,12 +331,31 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // 2. Append to Google Sheets only after claiming the requestKey.
-    const result = await appendToGoogleSheet({
-      studentCode: session.studentCode,
-      symptom: symptomLabels.join(', '),
-      details,
-      emergency: emergencyFlag
-    });
+    let result;
+
+    try {
+      result = await appendToGoogleSheet({
+        studentCode: session.studentCode,
+        symptom: symptomLabels.join(', '),
+        details,
+        emergency: emergencyFlag
+      });
+    } catch (error) {
+      const { error: failUpdateError } = await supabaseAdmin
+        .from('medsafe_idempotency')
+        .update({ status: 'failed' })
+        .eq('request_key', requestKey)
+        .eq('status', 'processing');
+
+      if (failUpdateError) {
+        console.error(
+          'Idempotency failure update failed:',
+          failUpdateError.message
+        );
+      }
+
+      throw error;
+    }
 
     // 3. Save the completed response in Supabase.
     const responseData = {
