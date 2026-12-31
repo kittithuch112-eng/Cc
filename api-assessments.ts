@@ -201,7 +201,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const forwarded = req.headers['x-forwarded-for'];
   const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0]) || req.socket.remoteAddress || 'unknown';
-  if (!allowed(ip.trim(), 20)) return res.status(429).json({ error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
+  if (!(await allowed(ip.trim(), 20))) return res.status(429).json({ error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
 
   try {
     const sessionSecret = getSessionSecret();
@@ -217,7 +217,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!/^[A-Za-z0-9-]{3,30}$/.test(studentCode)) {
         return res.status(400).json({ error: 'กรุณากรอกรหัสนักเรียนให้ถูกต้อง' });
       }
-      if (!allowed(`${ip.trim()}:${studentCode}`, 5)) {
+      if (!(await allowed(`${ip.trim()}:${studentCode}`, 5))) {
         return res.status(429).json({ error: 'ลองกรอกรหัสบ่อยเกินไป กรุณารอสักครู่' });
       }
       const session: AssessmentSession = {
@@ -233,7 +233,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const session = verifySession(readCookie(req), sessionSecret);
     if (!session) return res.status(401).json({ error: 'หมดเวลาการใช้งาน กรุณากรอกรหัสนักเรียนอีกครั้ง' });
-    if (!allowed(`${ip.trim()}:${session.studentCode}`, 5)) {
+    if (!(await allowed(`${ip.trim()}:${session.studentCode}`, 5))) {
       return res.status(429).json({ error: 'ส่งแบบประเมินบ่อยเกินไป กรุณารอสักครู่' });
     }
 
