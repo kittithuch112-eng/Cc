@@ -402,19 +402,27 @@ export default function Home() {
       setSavingReview(false);
     }
   }
-
-  async function logout() {
+  
+  async function staffLogout() {
     try {
       // ออกจากระบบ Supabase Auth ของเจ้าหน้าที่
       await supabase.auth.signOut();
 
-      // ล้าง Session การประเมินของนักเรียน
+      // ล้าง Session การประเมินของนักเรียนด้วย
       await fetch('/api/assessments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'logout' })
       });
     } finally {
+      setStaffProfile(null);
+      setStaffAssessments([]);
+      setSelectedStaffAssessment(null);
+      setStaffEmail('');
+      setStaffPassword('');
+      setStaffError('');
+      setApiError('');
+
       setIsLoggedIn(false);
       setStudentId('');
       setLoginInput('');
@@ -425,9 +433,8 @@ export default function Home() {
       setChronicConditions('');
       setCurrentMedicines('');
       setAllergy('unknown');
-      setAllergyDetail('');
+      setAllergyDetail(''); 
       setRedFlags([]);
-      setApiError('');
       setView('portal');
     }
   }
