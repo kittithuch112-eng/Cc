@@ -200,6 +200,7 @@ async function appendToGoogleSheet(input: {
   return await response.json() as { updates?: { updatedRange?: string } };
 }
 async function saveAssessmentToSupabase(input: {
+  requestKey: string;
   studentCode: string;
   symptoms: string[];
   details: string;
@@ -208,6 +209,7 @@ async function saveAssessmentToSupabase(input: {
   const { data, error } = await supabaseAdmin
     .from('symptom_assessments')
     .insert({
+      request_key: input.requestKey,
       student_id: null,
       student_code: input.studentCode,
       symptoms: input.symptoms,
