@@ -331,6 +331,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(409).json({
           error: 'คำขอนี้กำลังดำเนินการ กรุณารอสักครู่แล้วลองอีกครั้ง'
         });
+      }
 
       console.error('Idempotency claim failed:', claimError.message);
       throw new Error('Idempotency claim failed');
