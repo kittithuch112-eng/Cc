@@ -403,18 +403,32 @@ export default function Home() {
     }
   }
 
-  async function staffLogout() {
-    setLoading(true);
-
+  async function logout() {
     try {
+      // ออกจากระบบ Supabase Auth ของเจ้าหน้าที่
       await supabase.auth.signOut();
+
+      // ล้าง Session การประเมินของนักเรียน
+      await fetch('/api/assessments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' })
+      });
     } finally {
-      setStaffProfile(null);
-      setStaffEmail('');
-      setStaffPassword('');
+      setIsLoggedIn(false);
+      setStudentId('');
+      setLoginInput('');
+      setSelected([]);
+      setAnswers({});
+      setAgeYears('');
+      setWeightKg('');
+      setChronicConditions('');
+      setCurrentMedicines('');
+      setAllergy('unknown');
+      setAllergyDetail('');
+      setRedFlags([]);
       setApiError('');
       setView('portal');
-      setLoading(false);
     }
   }
 
