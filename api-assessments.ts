@@ -365,20 +365,72 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       throw new Error('Idempotency claim failed');
     }
 
-    // 2. Append to Google Sheets only after claiming the requestKey.
-    let result;
+    // 2. Save assessment to Supabase first, then Google Sheets.
+    let supabaseAssessmentId: string | null = null;
 
     try {
-      result = await appendToGoogleSheet({
+      const assessment = await saveAssessmentToSupabase({
+        requestKey,
+        studentCode: session.studentCode,
+        symptoms: symptomIds,
+        details,
+        emergency: emergencyFlag
+      });
+
+      supabaseAssessmentId = assessment.id;
+
+      // 3. Append to Google Sheets.
+      const result = await appendToGoogleSheet({
         studentCode: session.studentCode,
         symptom: symptomLabels.join(', '),
         details,
         emergency: emergencyFlag
       });
+
+      // 4. Mark the request as completed.
+      const responseData = {
+        ok: true,
+        assessmentId: supabaseAssessmentId,
+        createdAt: new Date().toISOString(),
+        range: result.updates?.updatedRange || null
+      };
+
+      const { data: updatedRows, error: updateError } =
+        await supabaseAdmin
+          .from('medsafe_idempotency')
+          .update({
+            status: 'completed',
+            response_data: responseData
+          })
+          .eq('request_key', requestKey)
+          .eq('status', 'processing')
+          .select('request_key');
+
+      if (updateError || !updatedRows || updatedRows.length !== 1) {
+        console.error(
+          'Idempotency completion update failed:',
+          updateError?.message || 'No row updated'
+        );
+
+        return res.status(500).json({
+          error: 'บันทึกข้อมูลแล้ว แต่ยืนยันสถานะไม่สำเร็จ กรุณาติดต่อผู้ดูแลและอย่าส่งแบบประเมินซ้ำ'
+        });
+      }
+
+      return res.status(201).json(responseData);
+
     } catch (error) {
       const { error: failUpdateError } = await supabaseAdmin
         .from('medsafe_idempotency')
-        .update({ status: 'failed' })
+        .update({
+          status: 'failed',
+          response_data: {
+            assessmentId: supabaseAssessmentId,
+            stage: supabaseAssessmentId
+              ? 'supabase_saved_sheets_uncertain'
+              : 'supabase_save_failed'
+          }
+        })
         .eq('request_key', requestKey)
         .eq('status', 'processing');
 
@@ -390,35 +442,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       throw error;
-    }
-
-    // 3. Save the completed response in Supabase.
-    const responseData = {
-      ok: true,
-      createdAt: new Date().toISOString(),
-      range: result.updates?.updatedRange || null
-    };
-
-    const { data: updatedRows, error: updateError } =
-      await supabaseAdmin
-        .from('medsafe_idempotency')
-        .update({
-          status: 'completed',
-          response_data: responseData
-        })
-        .eq('request_key', requestKey)
-        .eq('status', 'processing')
-        .select('request_key');
-
-    if (updateError || !updatedRows || updatedRows.length !== 1) {
-      console.error(
-        'Idempotency completion update failed:',
-        updateError?.message || 'No row updated'
-      );
-
-      return res.status(500).json({
-        error: 'บันทึกข้อมูลแล้ว แต่ยืนยันสถานะไม่สำเร็จ กรุณาติดต่อผู้ดูแลและอย่าส่งแบบประเมินซ้ำ'
-      });
     }
 
     return res.status(201).json(responseData);
