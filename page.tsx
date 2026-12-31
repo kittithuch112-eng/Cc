@@ -74,6 +74,7 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [studentId, setStudentId] = useState('');
   const [loading, setLoading] = useState(false);
+  const [assessmentRequestKey, setAssessmentRequestKey] = useState<string | null>(null);
   const [apiError, setApiError] = useState('');
   const [selected, setSelected] = useState<Symptom[]>([]);
   const [ageYears, setAgeYears] = useState('');
@@ -470,6 +471,11 @@ export default function Home() {
     setLoading(true);
     setApiError('');
 
+    const requestKey =
+      assessmentRequestKey || crypto.randomUUID();
+
+    setAssessmentRequestKey(requestKey);
+
     try {
       const response = await fetch('/api/assessments', {
         method: 'POST',
@@ -478,6 +484,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           action: 'submit',
+          requestKey,
           symptomIds: selected.map(item => item.id),
           details,
           emergencyFlag: emergency,
@@ -490,6 +497,7 @@ export default function Home() {
         throw new Error(data.error || 'ไม่สามารถบันทึกข้อมูลได้');
       }
 
+      setAssessmentRequestKey(null);
       setView('result');
 
     } catch (error) {
@@ -514,6 +522,7 @@ export default function Home() {
     setAllergy('unknown');
     setAllergyDetail('');
     setSeverity('mild');
+    setAssessmentRequestKey(null);
     setApiError('');
 
     if (staffProfile) {
