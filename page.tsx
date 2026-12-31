@@ -57,13 +57,13 @@ export default function Home() {
   const [allergy, setAllergy] = useState('unknown');
   const [allergyDetail, setAllergyDetail] = useState('');
   const [severity, setSeverity] = useState('mild');
-  const [answers, setAnswers] = useState<Record<string,string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [redFlags, setRedFlags] = useState<string[]>([]);
   const emergency = redFlags.length > 0 || severity === 'severe';
   const hasFever = selected.some(item => item.id === 'fever_headache');
   const urgentReview = emergency;
   const allergyBlocksMedication = allergy !== 'no';
-  const requiresClinicianReview = urgentReview || allergyBlocksMedication || selected.some(item => ['other','stomach','period_pain','nausea'].includes(item.id));
+  const requiresClinicianReview = urgentReview || allergyBlocksMedication || selected.some(item => ['other', 'stomach', 'period_pain', 'nausea'].includes(item.id));
   const reviewMedicationOptions = selected.flatMap(item => {
     if (item.id === 'fever_headache' || item.id === 'muscle_pain') return ['Acetaminophen (Paracetamol) — ต้องตรวจสอบข้อห้ามและขนาดยาจากแนวทางที่โรงเรียนอนุมัติ'];
     if (item.id === 'bloating') return ['Simethicone — ต้องตรวจสอบสูตร ความแรง และสาเหตุของอาการก่อน'];
@@ -87,7 +87,8 @@ export default function Home() {
     other: 'ติดต่อครูหรือผู้ดูแลห้องพยาบาลเพื่อประเมินอาการก่อนใช้ยา'
   };
   const selectedCareAdvice = selected.map(item => ({ id: item.id, label: item.label, advice: basicCareAdvice[item.id] }));
-  
+
+  // Student login: verify student code through the existing assessment API.
   async function login() {
     const code = loginInput.trim();
 
@@ -132,6 +133,7 @@ export default function Home() {
     }
   }
 
+  // Staff login: authenticate with Supabase, then verify active staff profile via server API.
   async function staffLogin() {
     if (!staffEmail.trim() || !staffPassword) {
       setApiError('กรุณากรอกอีเมลและรหัสผ่าน');
@@ -168,14 +170,12 @@ export default function Home() {
         );
       }
 
-      setStaffProfile(result.staff);
+      setStaffProfile(result.staff as StaffProfile);
       setStaffPassword('');
       setView('staff-dashboard');
 
     } catch (error) {
       await supabase.auth.signOut();
-
-      setStaffProfile(null);
       setApiError(
         error instanceof Error
           ? error.message
@@ -200,7 +200,7 @@ export default function Home() {
       setLoading(false);
     }
   }
-  
+
   function toggleSymptom(item: Symptom) {
     if (!isLoggedIn) { setView('login'); return; }
     setSelected(current => current.some(s => s.id === item.id)
@@ -211,9 +211,12 @@ export default function Home() {
   function beginAssessment() {
     if (!isLoggedIn) { setView('login'); return; }
     if (selected.length === 0) return;
-    setAnswers({}); setRedFlags([]); setSeverity('mild'); setView('assessment');
+    setAnswers({});
+    setRedFlags([]);
+    setSeverity('mild');
+    setView('assessment');
   }
-  
+
   async function submitAssessment() {
     if (selected.length === 0 || !isLoggedIn || loading) return;
 
@@ -244,7 +247,7 @@ export default function Home() {
         )
       ]),
       `ระดับอาการ: ${severity}`,
-      `ประวัติแพ้ยา: ${allergy === 'yes' ? `มีประวัติแพ้ยา${allergyDetail.trim() ? ` (${allergyDetail.trim()})` : ''}` : allergy === 'no' ? 'ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา' : 'ไม่ทราบ / ยังไม่ได้ยืนยัน'}`,
+      `ประวัติแพ้ยา: ${allergy === 'yes' ? `มีประวัติแพ้ยา (${allergyDetail.trim()})` : allergy === 'no' ? 'ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา' : 'ไม่ทราบ / ยังไม่ได้ยืนยัน'}`,
       `สัญญาณอันตราย: ${redFlags.length ? redFlags.join(', ') : 'ไม่มีการระบุ'}`,
     ].join('\n');
 
@@ -283,7 +286,7 @@ export default function Home() {
       setLoading(false);
     }
   }
-  
+
   function reset() {
     setSelected([]);
     setAnswers({});
@@ -317,8 +320,12 @@ export default function Home() {
       setLoginInput('');
       setSelected([]);
       setAnswers({});
-      setAgeYears(''); setWeightKg(''); setChronicConditions(''); setCurrentMedicines('');
-      setAllergy('unknown'); setAllergyDetail('');
+      setAgeYears('');
+      setWeightKg('');
+      setChronicConditions('');
+      setCurrentMedicines('');
+      setAllergy('unknown');
+      setAllergyDetail('');
       setRedFlags([]);
       setApiError('');
       setView('portal');
@@ -374,7 +381,7 @@ export default function Home() {
           </div>
         </div>
         <nav className="nav-list" aria-label="เมนูหลัก">
-          {isLoggedIn && <button className={view==='home'?'active':''} onClick={reset}>⌂ <span>หน้าหลัก</span></button>}
+          {isLoggedIn && <button className={view === 'home' ? 'active' : ''} onClick={reset}>⌂ <span>หน้าหลัก</span></button>}
           {staffProfile && (
             <button
               className={view === 'staff-dashboard' ? 'active' : ''}
@@ -388,7 +395,7 @@ export default function Home() {
               ↪ <span>ออกจากระบบเจ้าหน้าที่</span>
             </button>
           )}
-          <button className={view==='help'?'active':''} onClick={()=>setView('help')}>♡ <span>ขอความช่วยเหลือ</span></button>
+          <button className={view === 'help' ? 'active' : ''} onClick={() => setView('help')}>♡ <span>ขอความช่วยเหลือ</span></button>
           {isLoggedIn && <button onClick={logout}>↪ <span>ออกจากระบบ</span></button>}
         </nav>
         <div className="sidebar-note"><span>🛡️</span><b>Safety first</b><p>การจ่ายยาต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้ตรวจสอบและรับผิดชอบ</p></div>
@@ -401,42 +408,23 @@ export default function Home() {
               <div>
                 <p className="eyebrow">WELCOME TO SCHOOL MEDSAFE</p>
                 <h1>ห้องพยาบาลออนไลน์</h1>
-                <p className="muted">
-                  กรุณาเลือกประเภทผู้ใช้งานเพื่อเข้าสู่ระบบ
-                </p>
+                <p className="muted">กรุณาเลือกประเภทผู้ใช้งานเพื่อเข้าสู่ระบบ</p>
               </div>
             </div>
-
             <div className="portal-options">
-              <button
-                type="button"
-                className="portal-option"
-                onClick={() => {
-                  setApiError('');
-                  setView('login');
-                }}
-              >
+              <button type="button" className="portal-option" onClick={() => { setApiError(''); setView('login'); }}>
                 <span className="portal-icon">🎓</span>
                 <b>นักเรียน</b>
                 <small>เข้าสู่ระบบเพื่อประเมินอาการและส่งข้อมูลให้ผู้ดูแล</small>
                 <strong>เข้าสู่ระบบนักเรียน →</strong>
               </button>
-
-              <button
-                type="button"
-                className="portal-option"
-                onClick={() => {
-                  setApiError('');
-                  setView('staff-login');
-                }}
-              >
+              <button type="button" className="portal-option" onClick={() => { setApiError(''); setView('staff-login'); }}>
                 <span className="portal-icon">🩺</span>
                 <b>เจ้าหน้าที่</b>
                 <small>สำหรับครู พยาบาล เภสัชกร และผู้ดูแลระบบ</small>
                 <strong>เข้าสู่ระบบเจ้าหน้าที่ →</strong>
               </button>
             </div>
-
             <div className="info-box">
               ระบบนี้ใช้สำหรับคัดกรองอาการและส่งข้อมูลให้ผู้รับผิดชอบตรวจสอบ
               ไม่ใช่ระบบวินิจฉัยโรคหรืออนุมัติการจ่ายยา
@@ -450,38 +438,17 @@ export default function Home() {
               <div>
                 <p className="eyebrow">STUDENT LOGIN</p>
                 <h1>เข้าสู่ระบบนักเรียน</h1>
-                <p className="muted">
-                  กรุณากรอกรหัสนักเรียนเพื่อเริ่มส่งแบบประเมินอาการ
-                </p>
+                <p className="muted">กรุณากรอกรหัสนักเรียนเพื่อเริ่มส่งแบบประเมินอาการ</p>
               </div>
-             </div>
-
-             <label>
+            </div>
+            <label>
               รหัสนักเรียน
-              <input
-                type="text"
-                value={loginInput}
-                onChange={e => setLoginInput(e.target.value)}
-                placeholder="กรอกรหัสนักเรียน"
-                autoComplete="off"
-                maxLength={30}
-              />
+              <input type="text" value={loginInput} onChange={e => setLoginInput(e.target.value)} placeholder="กรอกรหัสนักเรียน" autoComplete="off" maxLength={30} />
             </label>
-
-            {apiError && (
-              <div className="info-box" role="alert">
-                {apiError}
-              </div>
-            )}
-
-            <button
-              className="primary-btn full"
-              onClick={login}
-              disabled={loading}
-            >
+            {apiError && <div className="info-box" role="alert">{apiError}</div>}
+            <button className="primary-btn full" onClick={login} disabled={loading}>
               {loading ? 'กำลังเริ่มใช้งาน...' : 'เข้าสู่ระบบ →'}
             </button>
-
             <div className="info-box">
               รหัสนักเรียนใช้เป็นข้อมูลอ้างอิงในแบบประเมินเท่านั้น
               ระบบไม่ได้ตรวจสอบตัวตนจากทะเบียนนักเรียน
@@ -489,65 +456,31 @@ export default function Home() {
             </div>
           </div>
         )}
-        
+
         {view === 'staff-login' && (
           <div className="form-card">
-            <button
-              className="back-link"
-              onClick={() => {
-                setApiError('');
-                setView('portal');
-              }}
-            >
+            <button className="back-link" onClick={() => { setApiError(''); setView('portal'); }}>
               ← กลับไปเลือกประเภทผู้ใช้งาน
             </button>
-
             <div className="page-heading">
               <div>
                 <p className="eyebrow">STAFF LOGIN</p>
                 <h1>เข้าสู่ระบบเจ้าหน้าที่</h1>
-                <p className="muted">
-                  ใช้บัญชีเจ้าหน้าที่ที่ผู้ดูแลระบบกำหนดไว้
-                </p>
+                <p className="muted">ใช้บัญชีเจ้าหน้าที่ที่ผู้ดูแลระบบกำหนดไว้</p>
               </div>
             </div>
-
             <label>
               อีเมล
-              <input
-                type="email"
-                value={staffEmail}
-                onChange={e => setStaffEmail(e.target.value)}
-                placeholder="กรอกอีเมลเจ้าหน้าที่"
-                autoComplete="username"
-              />
+              <input type="email" value={staffEmail} onChange={e => setStaffEmail(e.target.value)} placeholder="กรอกอีเมลเจ้าหน้าที่" autoComplete="username" />
             </label>
-
             <label>
               รหัสผ่าน
-              <input
-                type="password"
-                value={staffPassword}
-                onChange={e => setStaffPassword(e.target.value)}
-                placeholder="กรอกรหัสผ่าน"
-                autoComplete="current-password"
-              />
+              <input type="password" value={staffPassword} onChange={e => setStaffPassword(e.target.value)} placeholder="กรอกรหัสผ่าน" autoComplete="current-password" />
             </label>
-
-            {apiError && (
-              <div className="info-box" role="alert">
-                {apiError}
-              </div>
-            )}
-
-            <button
-              className="primary-btn full"
-              onClick={staffLogin}
-              disabled={loading}
-            >
+            {apiError && <div className="info-box" role="alert">{apiError}</div>}
+            <button className="primary-btn full" onClick={staffLogin} disabled={loading}>
               {loading ? 'กำลังตรวจสอบสิทธิ์...' : 'เข้าสู่ระบบเจ้าหน้าที่ →'}
             </button>
-
             <div className="info-box">
               ระบบจะตรวจสอบบัญชี Supabase และสถานะการเปิดใช้งานของเจ้าหน้าที่
               ก่อนอนุญาตให้เข้าสู่ระบบ
@@ -555,123 +488,128 @@ export default function Home() {
           </div>
         )}
 
-        
         {view === 'staff-dashboard' && staffProfile && (
           <>
             <div className="page-heading">
               <div>
                 <p className="eyebrow">STAFF PORTAL</p>
                 <h1>ระบบจัดการห้องพยาบาล</h1>
-                <p className="muted">
-                  ยินดีต้อนรับ {staffProfile.fullName}
-                </p>
+                <p className="muted">ยินดีต้อนรับ {staffProfile.fullName}</p>
               </div>
-              <div className="date-chip">
-                {roleLabels[staffProfile.role] || staffProfile.role}
-              </div>
+              <div className="date-chip">{roleLabels[staffProfile.role] || staffProfile.role}</div>
             </div>
-
             <div className="welcome-card">
               <div>
                 <span className="welcome-kicker">SCHOOL MEDSAFE STAFF</span>
                 <h2>ระบบดูแลสุขภาพนักเรียน</h2>
-                <p>
-                  พื้นที่สำหรับเจ้าหน้าที่ที่ได้รับอนุญาต
-                  เพื่อดำเนินงานด้านห้องพยาบาลและความปลอดภัยในการใช้ยา
-                </p>
+                <p>พื้นที่สำหรับเจ้าหน้าที่ที่ได้รับอนุญาต เพื่อดำเนินงานด้านห้องพยาบาลและความปลอดภัยในการใช้ยา</p>
               </div>
               <div className="welcome-art">✚</div>
             </div>
-
             <div className="section-title">
               <div>
                 <h2>ข้อมูลบัญชีเจ้าหน้าที่</h2>
                 <p className="muted">ตรวจสอบข้อมูลบัญชีที่เข้าสู่ระบบ</p>
               </div>
             </div>
-
             <div className="form-card">
               <div className="result-detail">
                 <span>ชื่อเจ้าหน้าที่</span>
                 <b>{staffProfile.fullName}</b>
-
                 <span>บทบาท</span>
                 <b>{roleLabels[staffProfile.role] || staffProfile.role}</b>
-
                 <span>สถานะ</span>
                 <b>เข้าสู่ระบบสำเร็จ</b>
               </div>
-
               <div className="info-box">
                 ขณะนี้ระบบได้ตรวจสอบสิทธิ์เจ้าหน้าที่แล้ว
                 ขั้นตอนถัดไปจะเชื่อมหน้ารายการแบบประเมินจาก Google Sheets
                 และระบบตรวจสอบสถานะการประเมิน
               </div>
-
-              <button
-                className="secondary-btn"
-                onClick={staffLogout}
-                disabled={loading}
-              >
-                ออกจากระบบ
-              </button>
+              <button className="secondary-btn" onClick={staffLogout} disabled={loading}>ออกจากระบบ</button>
             </div>
           </>
         )}
 
-
-        {view==='home' && <>
+        {view === 'home' && <>
           <div className="page-heading"><div><p className="eyebrow">STUDENT PORTAL</p><h1>ห้องพยาบาลออนไลน์</h1><p className="muted">สวัสดี นักเรียน เลือกเมนูเพื่อเริ่มต้นใช้งาน</p></div><div className="date-chip">✦ ดูแลสุขภาพอย่างปลอดภัย</div></div>
-          <div className="welcome-card"><div><span className="welcome-kicker">YOUR HEALTH MATTERS</span><h2>วันนี้รู้สึกไม่สบาย<br/>หรือมีอาการอะไรไหม?</h2><p>แจ้งอาการเพื่อให้ระบบช่วยเก็บข้อมูลเบื้องต้นและส่งต่อให้ผู้ดูแล</p><button className="primary-btn" onClick={()=>document.getElementById('symptom-list')?.scrollIntoView({behavior:'smooth'})}>เริ่มประเมินอาการ <span>→</span></button></div><div className="welcome-art">✚<span>♥</span></div></div>
+          <div className="welcome-card"><div><span className="welcome-kicker">YOUR HEALTH MATTERS</span><h2>วันนี้รู้สึกไม่สบาย<br />หรือมีอาการอะไรไหม?</h2><p>แจ้งอาการเพื่อให้ระบบช่วยเก็บข้อมูลเบื้องต้นและส่งต่อให้ผู้ดูแล</p><button className="primary-btn" onClick={() => document.getElementById('symptom-list')?.scrollIntoView({ behavior: 'smooth' })}>เริ่มประเมินอาการ <span>→</span></button></div><div className="welcome-art">✚<span>♥</span></div></div>
           <div className="section-title" id="symptom-list"><div><h2>เลือกอาการที่พบ</h2><p className="muted">เลือกได้มากกว่า 1 อาการ แล้วกดดำเนินการต่อ</p></div><span className="step-label">STEP 01</span></div>
-          <div className="symptom-grid">{symptoms.map(s=><button type="button" aria-pressed={selected.some(item=>item.id===s.id)} className={`symptom-card ${selected.some(item=>item.id===s.id)?'selected':''}`} key={s.id} onClick={()=>toggleSymptom(s)}><span className="symptom-icon">{s.icon}</span><b>{s.label}</b><span className="card-arrow">{selected.some(item=>item.id===s.id)?'✓':'+'}</span></button>)}</div>
-          <div className="selection-actions"><span>เลือกแล้ว {selected.length} อาการ</span><button className="primary-btn" onClick={beginAssessment} disabled={selected.length===0}>ดำเนินการต่อ →</button></div>
-          <div className="emergency-banner"><div className="emergency-icon">!</div><div><b>มีอาการรุนแรงหรือฉุกเฉิน?</b><p>อย่ารอกรอกข้อมูล เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที</p></div><button onClick={()=>setView('help')}>ดูวิธีขอความช่วยเหลือ →</button></div>
+          <div className="symptom-grid">{symptoms.map(s => <button type="button" aria-pressed={selected.some(item => item.id === s.id)} className={`symptom-card ${selected.some(item => item.id === s.id) ? 'selected' : ''}`} key={s.id} onClick={() => toggleSymptom(s)}><span className="symptom-icon">{s.icon}</span><b>{s.label}</b><span className="card-arrow">{selected.some(item => item.id === s.id) ? '✓' : '+'}</span></button>)}</div>
+          <div className="selection-actions"><span>เลือกแล้ว {selected.length} อาการ</span><button className="primary-btn" onClick={beginAssessment} disabled={selected.length === 0}>ดำเนินการต่อ →</button></div>
+          <div className="emergency-banner"><div className="emergency-icon">!</div><div><b>มีอาการรุนแรงหรือฉุกเฉิน?</b><p>อย่ารอกรอกข้อมูล เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที</p></div><button onClick={() => setView('help')}>ดูวิธีขอความช่วยเหลือ →</button></div>
         </>}
 
-        {view==='assessment' && selected.length > 0 && <>
-          <button className="back-link" onClick={()=>setView('home')}>← กลับไปแก้ไขการเลือกอาการ</button>
+        {view === 'assessment' && selected.length > 0 && <>
+          <button className="back-link" onClick={() => setView('home')}>← กลับไปแก้ไขการเลือกอาการ</button>
           <div className="page-heading"><div><p className="eyebrow">HEALTH ASSESSMENT · STEP 02</p><h1>แบบประเมินอาการ</h1><p className="muted">ข้อมูลนี้ใช้เพื่อส่งต่อให้ผู้ดูแล ไม่ใช่การวินิจฉัยโรค</p></div></div>
-          <div className="form-card"><div className="selected-symptom"><span>✚</span><div><small>อาการที่เลือก ({selected.length})</small><b>{selected.map(item=>`${item.icon} ${item.label}`).join(' · ')}</b></div></div>
-            {selected.some(item=>item.id==='wound') && <div className="info-box" role="note"><b>การปฐมพยาบาลเบื้องต้นเมื่อเป็นแผล</b><br/>1. แจ้งครูหรือผู้ใหญ่ที่อยู่ใกล้ตัวให้ช่วยดูแล<br/>2. หากมีเลือดออก ให้ใช้ผ้าก๊อซหรือผ้าสะอาดกดบริเวณแผลอย่างต่อเนื่อง<br/>3. หากเป็นแผลเล็กและเลือดหยุดแล้ว สามารถล้างด้วยน้ำสะอาดและปิดด้วยผ้าปิดแผลสะอาด โดยให้ผู้ใหญ่ช่วยดูแล<br/>4. หากเลือดออกมาก แผลลึก มีสิ่งแปลกปลอมฝัง หรือสงสัยบาดเจ็บรุนแรง อย่าดึงสิ่งแปลกปลอมออกเอง ให้รีบเรียกครูและขอความช่วยเหลือทันที</div>}
-            {selected.some(item=>item.id==='other') && <div className="info-box" role="note"><b>อาการอื่น ๆ:</b> กรุณาติดต่ออาจารย์หรือครูที่ดูแลโดยตรง เพื่อแจ้งอาการและขอความช่วยเหลือ</div>}
-            <div className="form-section"><h3>ข้อมูลพื้นฐานสำหรับประเมินความปลอดภัย</h3>
+          <div className="form-card">
+            <div className="selected-symptom"><span>✚</span><div><small>อาการที่เลือก ({selected.length})</small><b>{selected.map(item => `${item.icon} ${item.label}`).join(' · ')}</b></div></div>
+            {selected.some(item => item.id === 'wound') && <div className="info-box" role="note"><b>การปฐมพยาบาลเบื้องต้นเมื่อเป็นแผล</b><br />1. แจ้งครูหรือผู้ใหญ่ที่อยู่ใกล้ตัวให้ช่วยดูแล<br />2. หากมีเลือดออก ให้ใช้ผ้าก๊อซหรือผ้าสะอาดกดบริเวณแผลอย่างต่อเนื่อง<br />3. หากเป็นแผลเล็กและเลือดหยุดแล้ว สามารถล้างด้วยน้ำสะอาดและปิดด้วยผ้าปิดแผลสะอาด โดยให้ผู้ใหญ่ช่วยดูแล<br />4. หากเลือดออกมาก แผลลึก มีสิ่งแปลกปลอมฝัง หรือสงสัยบาดเจ็บรุนแรง อย่าดึงสิ่งแปลกปลอมออกเอง ให้รีบเรียกครูและขอความช่วยเหลือทันที</div>}
+            {selected.some(item => item.id === 'other') && <div className="info-box" role="note"><b>อาการอื่น ๆ:</b> กรุณาติดต่ออาจารย์หรือครูที่ดูแลโดยตรง เพื่อแจ้งอาการและขอความช่วยเหลือ</div>}
+            <div className="form-section">
+              <h3>ข้อมูลพื้นฐานสำหรับประเมินความปลอดภัย</h3>
               <div className="form-grid">
-                <label>อายุ (ปี)<input type="number" min="10" max="25" step="1" value={ageYears} onChange={e=>setAgeYears(e.target.value)} placeholder="เช่น 15" required/></label>
-                <label>น้ำหนัก (กิโลกรัม)<input type="number" min="20" max="200" step="0.1" value={weightKg} onChange={e=>setWeightKg(e.target.value)} placeholder="เช่น 48" required/></label>
+                <label>อายุ (ปี)<input type="number" min="10" max="25" step="1" value={ageYears} onChange={e => setAgeYears(e.target.value)} placeholder="เช่น 15" required /></label>
+                <label>น้ำหนัก (กิโลกรัม)<input type="number" min="20" max="200" step="0.1" value={weightKg} onChange={e => setWeightKg(e.target.value)} placeholder="เช่น 48" required /></label>
               </div>
-              <label>โรคประจำตัว (ถ้ามี)<textarea value={chronicConditions} onChange={e=>setChronicConditions(e.target.value)} placeholder="เช่น หอบหืด โรคตับ โรคไต หรือไม่มี/ไม่ทราบ" rows={2} maxLength={500}/></label>
-              <label>ยาหรือผลิตภัณฑ์ที่กำลังใช้อยู่ (ถ้ามี)<textarea value={currentMedicines} onChange={e=>setCurrentMedicines(e.target.value)} placeholder="ระบุชื่อยา ขนาด หรือสมุนไพรที่ใช้อยู่ (ถ้าทราบ)" rows={2} maxLength={500}/></label>
-              <label>ประวัติแพ้ยา<select value={allergy} onChange={e=>setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>
-              {allergy==='yes'&&<label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e=>setAllergyDetail(e.target.value)} placeholder="ระบุชื่อยาและอาการที่เคยเกิด (ถ้าทราบ)" rows={2} maxLength={500}/></label>}
+              <label>โรคประจำตัว (ถ้ามี)<textarea value={chronicConditions} onChange={e => setChronicConditions(e.target.value)} placeholder="เช่น หอบหืด โรคตับ โรคไต หรือไม่มี/ไม่ทราบ" rows={2} maxLength={500} /></label>
+              <label>ยาหรือผลิตภัณฑ์ที่กำลังใช้อยู่ (ถ้ามี)<textarea value={currentMedicines} onChange={e => setCurrentMedicines(e.target.value)} placeholder="ระบุชื่อยา ขนาด หรือสมุนไพรที่ใช้อยู่ (ถ้าทราบ)" rows={2} maxLength={500} /></label>
+              <label>ประวัติแพ้ยา<select value={allergy} onChange={e => setAllergy(e.target.value)}><option value="unknown">ไม่ทราบ / ยังไม่ได้ยืนยัน</option><option value="no">ผู้กรอกระบุว่าไม่มีประวัติแพ้ยา</option><option value="yes">มีประวัติแพ้ยา</option></select></label>
+              {allergy === 'yes' && <label>ระบุชื่อยาหรืออาการแพ้<textarea value={allergyDetail} onChange={e => setAllergyDetail(e.target.value)} placeholder="ระบุชื่อยาและอาการที่เคยเกิด (ถ้าทราบ)" rows={2} maxLength={500} /></label>}
               <p className="muted">ข้อมูลอายุและน้ำหนักจำเป็นต่อการตรวจสอบ แต่ระบบนี้ยังไม่คำนวณหรืออนุมัติขนาดยาให้นักเรียนโดยอัตโนมัติ</p>
             </div>
-            <div className="form-section"><h3>รายละเอียดอาการ</h3><label>ระดับอาการที่รู้สึก<select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>{selected.map(item=><div className="symptom-question-group" key={item.id}><h4>{item.icon} {item.label}</h4>{item.questions.map((q,i)=>{const key=`${item.id}:${i}`;return <label key={key}>{q}<input value={answers[key]||''} onChange={e=>setAnswers(a=>({...a,[key]:e.target.value}))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)" maxLength={500}/></label>})}</div>)}</div>
-            <div className="form-section danger-section"><h3>ตรวจสอบสัญญาณอันตราย</h3><p className="muted">เลือกทุกข้อที่กำลังเกิดขึ้น หากไม่มีให้เว้นว่าง</p>{emergencySigns.map(flag=><label className="check-row" key={flag}><input type="checkbox" checked={redFlags.includes(flag)} onChange={e=>setRedFlags(a=>e.target.checked?[...a,flag]:a.filter(x=>x!==flag))}/><span>{flag}</span></label>)}</div>
-            {apiError && (
-              <div className="info-box" role="alert">
-                {apiError}
-              </div>
-            )}
+            <div className="form-section">
+              <h3>รายละเอียดอาการ</h3>
+              <label>ระดับอาการที่รู้สึก<select value={severity} onChange={e => setSeverity(e.target.value)}><option value="mild">เล็กน้อย</option><option value="moderate">ปานกลาง</option><option value="severe">รุนแรง / ทนไม่ไหว</option></select></label>
+              {selected.map(item => <div className="symptom-question-group" key={item.id}><h4>{item.icon} {item.label}</h4>{item.questions.map((q, i) => { const key = `${item.id}:${i}`; return <label key={key}>{q}<input value={answers[key] || ''} onChange={e => setAnswers(a => ({ ...a, [key]: e.target.value }))} placeholder="พิมพ์คำตอบ (ถ้าทราบ)" maxLength={500} /></label>; })}</div>)}
+            </div>
+            <div className="form-section danger-section">
+              <h3>ตรวจสอบสัญญาณอันตราย</h3>
+              <p className="muted">เลือกทุกข้อที่กำลังเกิดขึ้น หากไม่มีให้เว้นว่าง</p>
+              {emergencySigns.map(flag => <label className="check-row" key={flag}><input type="checkbox" checked={redFlags.includes(flag)} onChange={e => setRedFlags(a => e.target.checked ? [...a, flag] : a.filter(x => x !== flag))} /><span>{flag}</span></label>)}
+            </div>
+            {apiError && <div className="info-box" role="alert">{apiError}</div>}
             <div className="form-actions"><button className="secondary-btn" onClick={reset}>ยกเลิก</button><button className="primary-btn" onClick={submitAssessment} disabled={loading}>{loading ? 'กำลังส่งข้อมูล...' : 'ส่งข้อมูลให้ผู้ดูแลตรวจสอบ →'}</button></div>
           </div>
         </>}
 
-        {view==='result' && <>
+        {view === 'result' && <>
           <div className="page-heading"><div><p className="eyebrow">ASSESSMENT RESULT</p><h1>รับข้อมูลเรียบร้อย</h1><p className="muted">ระบบได้รับแบบประเมินแล้ว โปรดรอผู้ดูแลตรวจสอบ</p></div></div>
-          <div className="result-card"><div className="result-icon">{emergency?'!':'✓'}</div><h2>{emergency?'ต้องขอความช่วยเหลือทันที':'รอผู้รับผิดชอบตรวจสอบ'}</h2><p>{emergency?'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669':'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p><div className="result-detail"><span>อาการ</span><b>{selected.map(item=>item.label).join(' · ')}</b><span>อายุ / น้ำหนัก</span><b>{ageYears} ปี / {weightKg} กก.</b><span>สถานะ</span><b>{emergency?'URGENT':'ADULT REVIEW REQUIRED'}</b><span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b></div>
-            <div className={`clinical-guidance ${urgentReview?'guidance-danger':requiresClinicianReview?'guidance-warning':'guidance-info'}`}>
-              <h3>{urgentReview?'ต้องได้รับการช่วยเหลือเร่งด่วน':allergyBlocksMedication?'ต้องตรวจสอบประวัติแพ้ยาก่อน':'แนวทางดูแลเบื้องต้น (รอผู้รับผิดชอบตรวจสอบ)'}</h3>
-              <p>{urgentReview?'หยุดการพิจารณายา เรียกครูหรือผู้ใหญ่ทันที และประสานหน่วยฉุกเฉิน 1669 เมื่อจำเป็น':allergyBlocksMedication?'ระบบยังไม่แสดงตัวเลือกยา เนื่องจากประวัติแพ้ยายังไม่ยืนยันหรือมีประวัติแพ้ยา':'แนวทางต่อไปนี้เป็นรายการเพื่อให้บุคลากรตรวจสอบ ไม่ใช่คำสั่งใช้ยา'}</p>
-              <b>การดูแลเบื้องต้น</b><ul>{selectedCareAdvice.map(item=><li key={item.id}><strong>{item.label}:</strong> {item.advice}</li>)}</ul>
-              {reviewMedicationOptions.length>0 && !urgentReview && !allergyBlocksMedication && <><b>รายการที่อาจเกี่ยวข้องกับอาการ (รอตรวจสอบ)</b><ul>{reviewMedicationOptions.map(item=><li key={item}>{item}</li>)}</ul></>}
+          <div className="result-card">
+            <div className="result-icon">{emergency ? '!' : '✓'}</div>
+            <h2>{emergency ? 'ต้องขอความช่วยเหลือทันที' : 'รอผู้รับผิดชอบตรวจสอบ'}</h2>
+            <p>{emergency ? 'เรียกครูหรือผู้ใหญ่ใกล้ตัวทันที หากเป็นเหตุฉุกเฉินให้โทร 1669' : 'ข้อมูลอาการถูกเตรียมเพื่อส่งต่อให้ผู้รับผิดชอบ การประเมินผ่านระบบไม่ใช่การอนุมัติให้ใช้ยา'}</p>
+            <div className="result-detail">
+              <span>อาการ</span><b>{selected.map(item => item.label).join(' · ')}</b>
+              <span>อายุ / น้ำหนัก</span><b>{ageYears} ปี / {weightKg} กก.</b>
+              <span>สถานะ</span><b>{emergency ? 'URGENT' : 'ADULT REVIEW REQUIRED'}</b>
+              <span>การจ่ายยา</span><b className="blocked">ยังไม่อนุญาต</b>
+            </div>
+            <div className={`clinical-guidance ${urgentReview ? 'guidance-danger' : requiresClinicianReview ? 'guidance-warning' : 'guidance-info'}`}>
+              <h3>{urgentReview ? 'ต้องได้รับการช่วยเหลือเร่งด่วน' : allergyBlocksMedication ? 'ต้องตรวจสอบประวัติแพ้ยาก่อน' : 'แนวทางดูแลเบื้องต้น (รอผู้รับผิดชอบตรวจสอบ)'}</h3>
+              <p>{urgentReview ? 'หยุดการพิจารณายา เรียกครูหรือผู้ใหญ่ทันที และประสานหน่วยฉุกเฉิน 1669 เมื่อจำเป็น' : allergyBlocksMedication ? 'ระบบยังไม่แสดงตัวเลือกยา เนื่องจากประวัติแพ้ยายังไม่ยืนยันหรือมีประวัติแพ้ยา' : 'แนวทางต่อไปนี้เป็นรายการเพื่อให้บุคลากรตรวจสอบ ไม่ใช่คำสั่งใช้ยา'}</p>
+              <b>การดูแลเบื้องต้น</b>
+              <ul>{selectedCareAdvice.map(item => <li key={item.id}><strong>{item.label}:</strong> {item.advice}</li>)}</ul>
+              {reviewMedicationOptions.length > 0 && !urgentReview && !allergyBlocksMedication && <><b>รายการที่อาจเกี่ยวข้องกับอาการ (รอตรวจสอบ)</b><ul>{reviewMedicationOptions.map(item => <li key={item}>{item}</li>)}</ul></>}
               {hasFever && <div className="clinical-alert"><b>ข้อควรระวังเรื่องไข้เลือดออก</b><p>หากมีไข้ร่วมกับปวดท้อง อาเจียนต่อเนื่อง เลือดออก ซึม หรือมือเท้าเย็น ต้องรับการประเมินทันที และหลีกเลี่ยง Ibuprofen / Mefenamic acid / Aspirin เมื่อสงสัยโรคจากไวรัสเดงกีหรือ arboviral disease ตามแนวทาง WHO</p></div>}
               <p className="clinical-footnote">ไม่มีการคำนวณขนาดยา/ความถี่ใช้ยาอัตโนมัติ การใช้ยาทุกครั้งต้องตรวจสอบฉลากผลิตภัณฑ์จริง ประวัติสุขภาพ ปฏิกิริยาระหว่างยา และได้รับอนุมัติจากบุคลากรที่รับผิดชอบ</p>
             </div>
-            <div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div><button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button></div>
+            <div className="blocked-note">🛡️ นักเรียนไม่สามารถหยิบหรือรับประทานยาเองได้ ต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้รับผิดชอบ</div>
+            <button className="primary-btn full" onClick={reset}>กลับหน้าหลัก</button>
+          </div>
         </>}
 
-        {view==='help' && <><div className="page-heading"><div><p className="eyebrow">EMERGENCY SUPPORT</p><h1>ขอความช่วยเหลือ</h1><p className="muted">หากมีอาการฉุกเฉิน อย่ารอทำแบบประเมิน</p></div></div><div className="help-card"><div className="help-symbol">!</div><h2>เรียกครูหรือผู้ใหญ่ที่อยู่ใกล้ที่สุดทันที</h2><p>หากหมดสติ ชัก หายใจลำบาก แพ้รุนแรง หรือมีเลือดออกมาก ให้ขอความช่วยเหลือฉุกเฉิน</p><a href="tel:1669" className="call-button">โทร 1669</a><small>สายด่วนการแพทย์ฉุกเฉินประเทศไทย</small></div></>}
+        {view === 'help' && <>
+          <div className="page-heading"><div><p className="eyebrow">EMERGENCY SUPPORT</p><h1>ขอความช่วยเหลือ</h1><p className="muted">หากมีอาการฉุกเฉิน อย่ารอทำแบบประเมิน</p></div></div>
+          <div className="help-card">
+            <div className="help-symbol">!</div>
+            <h2>เรียกครูหรือผู้ใหญ่ที่อยู่ใกล้ที่สุดทันที</h2>
+            <p>หากหมดสติ ชัก หายใจลำบาก แพ้รุนแรง หรือมีเลือดออกมาก ให้ขอความช่วยเหลือฉุกเฉิน</p>
+            <a href="tel:1669" className="call-button">โทร 1669</a>
+            <small>สายด่วนการแพทย์ฉุกเฉินประเทศไทย</small>
+          </div>
+        </>}
 
         <footer className="footer">School MedSafe · Student Health & Medication Safety <span>Assessment Only</span></footer>
       </section>
