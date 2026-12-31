@@ -199,6 +199,32 @@ async function appendToGoogleSheet(input: {
   }
   return await response.json() as { updates?: { updatedRange?: string } };
 }
+async function saveAssessmentToSupabase(input: {
+  studentCode: string;
+  symptoms: string[];
+  details: string;
+  emergency: boolean;
+}) {
+  const { data, error } = await supabaseAdmin
+    .from('symptom_assessments')
+    .insert({
+      student_id: null,
+      student_code: input.studentCode,
+      symptoms: input.symptoms,
+      symptom_details: input.details,
+      emergency_flag: input.emergency,
+      assessment_status: 'pending'
+    })
+    .select('id')
+    .single();
+
+  if (error) {
+    console.error('Supabase assessment insert failed:', error.message);
+    throw new Error('Supabase assessment insert failed');
+  }
+
+  return data;
+}
 
 export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };
 
