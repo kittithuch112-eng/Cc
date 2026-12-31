@@ -11,6 +11,25 @@ type StaffProfile = {
   fullName: string;
   role: 'admin' | 'nurse' | 'teacher' | 'pharmacist';
 };
+type StaffAssessment = {
+  rowNumber: number;
+  createdAt: string;
+  studentCode: string;
+  symptom: string;
+  details: string;
+  emergencyStatus: string;
+  reviewStatus: string;
+  source: string;
+};
+
+const REVIEW_STATUSES = [
+  'รอผู้ดูแลตรวจสอบ',
+  'กำลังตรวจสอบ',
+  'ตรวจสอบแล้ว',
+  'ส่งต่อเพื่อรับการดูแล',
+  'ปิดรายการ'
+];
+
 
 const roleLabels: Record<string, string> = {
   admin: 'ผู้ดูแลระบบ',
