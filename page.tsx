@@ -574,7 +574,7 @@ export default function Home() {
           <strong>มหาวิทยาลัยวลัยลักษณ์</strong>
         </div>
         <img className="sponsor-logo" src={pharmacyLogo.src} alt="ตราสำนักวิชาเภสัชศาสตร์ มหาวิทยาลัยวลัยลักษณ์" />
-        <span className="demo-pill">ASSESSMENT ONLY</span>
+        <span className="demo-pill">SCHOOL HEALTH PORTAL</span>
       </div>
     </header>
 
