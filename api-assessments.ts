@@ -199,11 +199,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   if (!sameOrigin(req)) return res.status(403).json({ error: 'คำขอไม่ถูกต้อง' });
 
-  const forwarded = req.headers['x-forwarded-for'];
-  const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0]) || req.socket.remoteAddress || 'unknown';
-  if (!(await allowed(ip.trim(), 20))) return res.status(429).json({ error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่' });
+    try {
+    const forwarded = req.headers['x-forwarded-for'];
+    const ip = (Array.isArray(forwarded)
+      ? forwarded[0]
+      : forwarded?.split(',')[0]
+    ) || req.socket.remoteAddress || 'unknown';
 
-  try {
+    if (!(await allowed(ip.trim(), 20))) {
+      return res.status(429).json({
+        error: 'ใช้งานบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'
+      });
+    }
+
     const sessionSecret = getSessionSecret();
     const action = req.body?.action;
 
