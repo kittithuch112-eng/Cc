@@ -100,12 +100,6 @@ function readCookie(req: NextApiRequest): string | null {
   }
 }
 
-function readCookie(req: NextApiRequest) {
-  const prefix = `${COOKIE_NAME}=`;
-  const item = (req.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
-  return item ? decodeURIComponent(item.slice(prefix.length)) : null;
-}
-
 function verifySession(token: string | null, secret: string): AssessmentSession | null {
   if (!token) return null;
   const [payload, signature, extra] = token.split('.');
