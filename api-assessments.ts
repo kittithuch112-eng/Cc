@@ -260,18 +260,103 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (symptomIds.length < 1 || symptomIds.length > Object.keys(SYMPTOMS).length || symptomLabels.some(label => !label) || !details || details.length > 16000) {
       return res.status(400).json({ error: 'ข้อมูลแบบประเมินไม่ครบถ้วนหรือยาวเกินกำหนด' });
     }
+    const requestKey =
+      typeof req.body?.requestKey === 'string'
+        ? req.body.requestKey.trim()
+        : '';
 
+    const uuidPattern =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    if (!uuidPattern.test(requestKey)) {
+      return res.status(400).json({
+        error: 'รหัสคำขอไม่ถูกต้อง กรุณาลองส่งข้อมูลใหม่'
+      });
+    }
+
+    // 1. Claim requestKey before writing to Google Sheets.
+    const { error: claimError } = await supabaseAdmin
+      .from('medsafe_idempotency')
+      .insert({
+        request_key: requestKey,
+        student_code: session.studentCode,
+        status: 'processing'
+      });
+
+    if (claimError) {
+      // 23505 = duplicate request_key
+      if (claimError.code === '23505') {
+        const { data: existing, error: lookupError } =
+          await supabaseAdmin
+            .from('medsafe_idempotency')
+            .select('student_code, status, response_data')
+            .eq('request_key', requestKey)
+            .maybeSingle();
+
+        if (lookupError || !existing) {
+          throw new Error('Idempotency lookup failed');
+        }
+
+        // Prevent another student from reusing this requestKey.
+        if (existing.student_code !== session.studentCode) {
+          return res.status(409).json({
+            error: 'รหัสคำขอไม่ตรงกับบัญชีผู้ใช้งาน'
+          });
+        }
+
+        // Already completed: return the previous response.
+        if (existing.status === 'completed') {
+          return res.status(200).json(
+            existing.response_data || { ok: true, duplicate: true }
+          );
+        }
+
+        // Still processing: do not append again.
+        return res.status(409).json({
+          error: 'คำขอนี้กำลังดำเนินการ กรุณารอสักครู่แล้วลองอีกครั้ง'
+        });
+      }
+
+      console.error('Idempotency claim failed:', claimError.message);
+      throw new Error('Idempotency claim failed');
+    }
+
+    // 2. Append to Google Sheets only after claiming the requestKey.
     const result = await appendToGoogleSheet({
       studentCode: session.studentCode,
       symptom: symptomLabels.join(', '),
       details,
       emergency: emergencyFlag
     });
-    return res.status(201).json({
+
+    // 3. Save the completed response in Supabase.
+    const responseData = {
       ok: true,
       createdAt: new Date().toISOString(),
       range: result.updates?.updatedRange || null
-    });
+    };
+
+    const { error: updateError } = await supabaseAdmin
+      .from('medsafe_idempotency')
+      .update({
+        status: 'completed',
+        response_data: responseData
+      })
+      .eq('request_key', requestKey)
+      .eq('status', 'processing');
+
+    if (updateError) {
+      console.error(
+        'Idempotency completion update failed:',
+        updateError.message
+      );
+
+      return res.status(500).json({
+        error: 'บันทึกข้อมูลแล้ว แต่ยืนยันสถานะไม่สำเร็จ กรุณาติดต่อผู้ดูแลและอย่าส่งแบบประเมินซ้ำ'
+      });
+    }
+
+    return res.status(201).json(responseData);
   } catch (error) {
     // Server logs keep a short diagnostic; never send credentials or provider response bodies to the browser.
     console.error('School MedSafe assessment API error:', error instanceof Error ? error.message : 'unknown error');
