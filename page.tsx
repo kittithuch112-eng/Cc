@@ -261,8 +261,11 @@ export default function Home() {
       setStaffProfile(result.staff as StaffProfile);
       setStaffPassword('');
       setApiError('');
+      setSelectedStaffAssessment(null);
       setView('staff-dashboard');
 
+      await loadStaffAssessments();
+      
     } catch (error) {
       if (authenticated) {
         await supabase.auth.signOut();
