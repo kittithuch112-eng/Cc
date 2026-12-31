@@ -140,23 +140,81 @@ function sameOrigin(req: NextApiRequest) {
   }
 }
 
-async function authenticateStaff(req: NextApiRequest): Promise<StaffRow | null> {
+async function authenticateStaff(
+  req: NextApiRequest
+): Promise<StaffRow | null> {
   const authorization = req.headers.authorization || '';
-  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  if (!token) return null;
 
-  const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
-  if (authError || !user) return null;
+  const token = authorization.startsWith('Bearer ')
+    ? authorization.slice(7)
+    : '';
 
-  const { data: staff, error } = await supabaseAdmin
+  if (!token) {
+    console.error('STAFF AUTH: Missing bearer token');
+    return null;
+  }
+
+  // 1. ตรวจสอบ Supabase Auth
+  const {
+    data: { user },
+    error: authError
+  } = await supabaseAdmin.auth.getUser(token);
+
+  if (authError) {
+    console.error('STAFF AUTH: Token verification failed', {
+      message: authError.message,
+      code: authError.code
+    });
+    return null;
+  }
+
+  if (!user) {
+    console.error('STAFF AUTH: User not found');
+    return null;
+  }
+
+  // 2. ตรวจสอบข้อมูลในตาราง staff
+  const {
+    data: staff,
+    error
+  } = await supabaseAdmin
     .from('staff')
     .select('id, full_name, role, active')
     .eq('auth_user_id', user.id)
     .maybeSingle();
 
-  if (error || !staff || staff.active !== true || !ALLOWED_ROLES.includes(staff.role as typeof ALLOWED_ROLES[number])) {
+  if (error) {
+    console.error('STAFF AUTH: Staff query failed', {
+      message: error.message,
+      code: error.code
+    });
     return null;
   }
+
+  if (!staff) {
+    console.error('STAFF AUTH: No matching staff record');
+    return null;
+  }
+
+  // 3. ตรวจสอบสถานะบัญชี
+  if (staff.active !== true) {
+    console.error('STAFF AUTH: Staff account inactive');
+    return null;
+  }
+
+  if (
+    !ALLOWED_ROLES.includes(
+      staff.role as typeof ALLOWED_ROLES[number]
+    )
+  ) {
+    console.error('STAFF AUTH: Invalid staff role', {
+      role: staff.role
+    });
+    return null;
+  }
+
+  console.log('STAFF AUTH: Authentication successful');
+
   return staff as StaffRow;
 }
 
