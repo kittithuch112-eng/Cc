@@ -320,11 +320,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           );
         }
 
+        // Failed: outcome may be uncertain; do not append again automatically.
+        if (existing.status === 'failed') {
+          return res.status(409).json({
+            error: 'คำขอนี้เกิดข้อผิดพลาด กรุณาติดต่อผู้ดูแลเพื่อตรวจสอบก่อนส่งใหม่'
+          });
+        }
+
         // Still processing: do not append again.
         return res.status(409).json({
           error: 'คำขอนี้กำลังดำเนินการ กรุณารอสักครู่แล้วลองอีกครั้ง'
         });
-      }
 
       console.error('Idempotency claim failed:', claimError.message);
       throw new Error('Idempotency claim failed');
