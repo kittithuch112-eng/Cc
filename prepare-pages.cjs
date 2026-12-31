@@ -11,12 +11,30 @@ for (const file of ["page.tsx", "layout.tsx", "globals.css"]) {
 }
 
 fs.mkdirSync(pagesDir, { recursive: true });
-// The source page.tsx and logo files live together in the repository root.
-// Once copied to pages/index.tsx, logo imports must go up one directory.
-const pageSource = fs.readFileSync(path.join(root, "page.tsx"), "utf8")
-  .replace(/from (['"])\.\/phromkhiri-school-logo\.jpeg\1/g, 'from "../phromkhiri-school-logo.jpeg"')
-  .replace(/from (['"])\.\/walailak-pharmacy-logo\.png\1/g, 'from "../walailak-pharmacy-logo.png"')
-  .replace(/from (['"])\.\/supabase\1/g, 'from "../supabase"');
+
+// The source page.tsx and logo/client files live in the repository root.
+// After copying to pages/index.tsx, imports to those files must go up one level.
+const pageSource = fs
+  .readFileSync(path.join(root, "page.tsx"), "utf8")
+  .replace(
+    /from (['"])\.\/phromkhiri-school-logo\.jpeg\1/g,
+    'from "../phromkhiri-school-logo.jpeg"'
+  )
+  .replace(
+    /from (['"])\.\/walailak-pharmacy-logo\.png\1/g,
+    'from "../walailak-pharmacy-logo.png"'
+  )
+  // The actual root client file is named Supabase.ts (capital S).
+  .replace(
+    /from (['"])\.\/Supabase\1/g,
+    'from "../Supabase"'
+  )
+  // Also support the lowercase import if it is used in the source.
+  .replace(
+    /from (['"])\.\/supabase\1/g,
+    'from "../supabase"'
+  );
+
 fs.writeFileSync(path.join(pagesDir, "index.tsx"), pageSource, "utf8");
 
 fs.writeFileSync(
@@ -33,9 +51,7 @@ fs.writeFileSync(
 
 console.log("School MedSafe: generated pages/ from root-level source files.");
 
-// Copy the root-level API file into the generated
-// Next.js API route during dev/build preparation.
-
+// Copy the root-level assessment API into the generated Next.js API route.
 const apiSource = path.join(root, "api-assessments.ts");
 const apiTarget = path.join(pagesDir, "api");
 
@@ -45,43 +61,23 @@ if (!fs.existsSync(apiSource)) {
 
 fs.mkdirSync(apiTarget, { recursive: true });
 
+fs.copyFileSync(apiSource, path.join(apiTarget, "assessments.ts"));
 
-fs.copyFileSync(
-  apiSource,
-  path.join(apiTarget, "assessments.ts")
-);
-
-// Generate staff API route
+// Generate the staff API route. Rewrite its root-relative server-client
+// import because the generated route is located in pages/api/.
 const staffApiSource = path.join(root, "api-staff.ts");
 
 if (!fs.existsSync(staffApiSource)) {
   throw new Error("Missing root API file: api-staff.ts");
 }
 
-const staffApiCode = fs.readFileSync(staffApiSource, "utf8")
+const staffApiCode = fs
+  .readFileSync(staffApiSource, "utf8")
   .replace(
     /from (['"])\.\/supabase-server\1/g,
     'from "../../supabase-server"'
   );
 
-fs.writeFileSync(
-  path.join(apiTarget, "staff.ts"),
-  staffApiCode,
-  "utf8"
-);
+fs.writeFileSync(path.join(apiTarget, "staff.ts"), staffApiCode, "utf8");
 
 console.log("School MedSafe: generated assessment and staff APIs successfully.");
-
-const staffApiSource = path.join(root, "api-staff.ts");
-
-if (!fs.existsSync(staffApiSource)) {
-  throw new Error("Missing root API file: api-staff.ts");
-}
-
-fs.copyFileSync(
-  staffApiSource,
-  path.join(apiTarget, "staff.ts")
-);
-
-console.log("School MedSafe: generated staff API successfully.");
-
