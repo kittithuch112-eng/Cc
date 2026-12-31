@@ -87,6 +87,7 @@ export default function Home() {
     other: 'ติดต่อครูหรือผู้ดูแลห้องพยาบาลเพื่อประเมินอาการก่อนใช้ยา'
   };
   const selectedCareAdvice = selected.map(item => ({ id: item.id, label: item.label, advice: basicCareAdvice[item.id] }));
+  
   async function login() {
     const code = loginInput.trim();
 
@@ -94,73 +95,6 @@ export default function Home() {
       setApiError('กรุณากรอกรหัสนักเรียนให้ถูกต้อง');
       return;
     }
-    
-  async function staffLogin() {
-    if (!staffEmail.trim() || !staffPassword) {
-      setApiError('กรุณากรอกอีเมลและรหัสผ่าน');
-      return;
-    }
-
-    setLoading(true);
-    setApiError('');
-
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: staffEmail.trim(),
-        password: staffPassword
-      });
-
-      if (error || !data.session) {
-        throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
-      }
-
-      const response = await fetch('/api/staff', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${data.session.access_token}`
-        },
-        body: JSON.stringify({ action: 'profile' })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success || !result.staff) {
-        await supabase.auth.signOut();
-        throw new Error(
-          result.error || 'บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบเจ้าหน้าที่'
-        );
-      }
-
-      setStaffProfile(result.staff);
-      setStaffPassword('');
-      setView('staff-dashboard');
-
-    } catch (error) {
-      setApiError(
-        error instanceof Error
-          ? error.message
-          : 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ'
-      );
-    } finally {
-    setLoading(false);
-    }
-  }
-
-  async function staffLogout() {
-    setLoading(true);
-
-    try {
-      await supabase.auth.signOut();
-    } finally {
-      setStaffProfile(null);
-      setStaffEmail('');
-      setStaffPassword('');
-      setApiError('');
-      setView('portal');
-      setLoading(false);
-    }
-  }
 
     setLoading(true);
     setApiError('');
@@ -194,6 +128,75 @@ export default function Home() {
           : 'เกิดข้อผิดพลาดในการเชื่อมต่อ'
       );
     } finally {
+      setLoading(false);
+    }
+  }
+
+  async function staffLogin() {
+    if (!staffEmail.trim() || !staffPassword) {
+      setApiError('กรุณากรอกอีเมลและรหัสผ่าน');
+      return;
+    }
+
+    setLoading(true);
+    setApiError('');
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: staffEmail.trim(),
+        password: staffPassword
+      });
+
+      if (error || !data.session) {
+        throw new Error('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+      }
+
+      const response = await fetch('/api/staff', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${data.session.access_token}`
+        },
+        body: JSON.stringify({ action: 'profile' })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success || !result.staff) {
+        throw new Error(
+          result.error || 'บัญชีนี้ไม่มีสิทธิ์เข้าใช้งานระบบเจ้าหน้าที่'
+        );
+      }
+
+      setStaffProfile(result.staff);
+      setStaffPassword('');
+      setView('staff-dashboard');
+
+    } catch (error) {
+      await supabase.auth.signOut();
+
+      setStaffProfile(null);
+      setApiError(
+        error instanceof Error
+          ? error.message
+          : 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function staffLogout() {
+    setLoading(true);
+
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      setStaffProfile(null);
+      setStaffEmail('');
+      setStaffPassword('');
+      setApiError('');
+      setView('portal');
       setLoading(false);
     }
   }
