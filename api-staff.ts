@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createSign } from 'node:crypto';
 import { supabaseAdmin } from './supabase-server';
 
-const ALLOWED_ROLES = ['admin', 'nurse', 'teacher', 'pharmacist'] as const;
+const ALLOWED_ROLES = ['admin', 'teacher'] as const;
 const REVIEW_STATUSES = ['รอผู้ดูแลตรวจสอบ', 'กำลังตรวจสอบ', 'ตรวจสอบแล้ว', 'ส่งต่อเพื่อรับการดูแล', 'ปิดรายการ'] as const;
 
 type StaffRow = {
