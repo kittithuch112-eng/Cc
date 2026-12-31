@@ -703,32 +703,183 @@ export default function Home() {
             </div>
           </div>
         )}
-
+     
         {view === 'staff-dashboard' && staffProfile && (
           <>
             <div className="page-heading">
               <div>
                 <p className="eyebrow">STAFF PORTAL</p>
                 <h1>ระบบจัดการห้องพยาบาล</h1>
-                <p className="muted">ยินดีต้อนรับ {staffProfile.fullName}</p>
+                <p className="muted">
+                  ยินดีต้อนรับ {staffProfile.fullName}
+                </p>
               </div>
-              <div className="date-chip">{roleLabels[staffProfile.role] || staffProfile.role}</div>
-            </div>
-            <div className="welcome-card">
-              <div>
-                <span className="welcome-kicker">SCHOOL MEDSAFE STAFF</span>
-                <h2>ระบบดูแลสุขภาพนักเรียน</h2>
-                <p>พื้นที่สำหรับเจ้าหน้าที่ที่ได้รับอนุญาต เพื่อดำเนินงานด้านห้องพยาบาลและความปลอดภัยในการใช้ยา</p>
+              <div className="date-chip">
+                {roleLabels[staffProfile.role] || staffProfile.role}
               </div>
-              <div className="welcome-art">✚</div>
             </div>
+
             <div className="section-title">
               <div>
-                <h2>ข้อมูลบัญชีเจ้าหน้าที่</h2>
-                <p className="muted">ตรวจสอบข้อมูลบัญชีที่เข้าสู่ระบบ</p>
+                <h2>รายการแบบประเมินอาการ</h2>
+                <p className="muted">
+                  รายการข้อมูลที่ส่งมาจาก Google Sheets
+                </p>
+              </div>
+              <button
+                className="secondary-btn"
+                onClick={loadStaffAssessments}
+                disabled={staffLoading}
+              >
+                {staffLoading ? 'กำลังโหลด...' : '↻ รีเฟรช'}
+              </button>
+            </div>
+
+            {staffError && (
+              <div className="info-box" role="alert">
+                {staffError}
+              </div>
+            )}
+
+            {staffLoading && (
+              <div className="form-card">
+                กำลังโหลดข้อมูล...
+              </div>
+            )}
+
+            {!staffLoading && staffAssessments.length === 0 && !staffError && (
+              <div className="form-card">
+                <h3>ยังไม่มีรายการประเมิน</h3>
+                <p className="muted">
+                  เมื่อมีนักเรียนส่งแบบประเมิน รายการจะแสดงที่หน้านี้
+                </p>
+              </div>
+            )}
+
+            <div className="form-card">
+              <div className="result-detail">
+                <span>รายการทั้งหมดที่โหลดได้</span>
+                <b>{staffAssessments.length} รายการ</b>
+                <span>รายการเร่งด่วน</span>
+                <b>
+                  {staffAssessments.filter(
+                    item => item.emergencyStatus &&
+                      !['ไม่มี', 'ปกติ'].includes(item.emergencyStatus)
+                  ).length} รายการ
+                </b>
               </div>
             </div>
+
+            {staffAssessments.map(item => (
+              <div className="form-card" key={item.rowNumber}>
+                <div className="result-detail">
+                  <span>วันที่ส่ง</span>
+                  <b>{item.createdAt || '-'}</b>
+
+                  <span>รหัสนักเรียน</span>
+                  <b>{item.studentCode || '-'}</b>
+
+                  <span>อาการ</span>
+                  <b>{item.symptom || '-'}</b>
+
+                  <span>สถานะตรวจสอบ</span>
+                  <b>{item.reviewStatus || 'รอผู้ดูแลตรวจสอบ'}</b>
+
+                  <span>สถานะเร่งด่วน</span>
+                  <b>{item.emergencyStatus || '-'}</b>
+                </div>
+
+                <button
+                  className="primary-btn full"
+                  onClick={() => openStaffAssessment(item.rowNumber)}
+                  disabled={staffLoading}
+                >
+                  ดูรายละเอียดและตรวจสอบ →
+                </button>
+              </div>
+            ))}
+
+            {selectedStaffAssessment && (
+              <div className="form-card">
+                <div className="section-title">
+                  <div>
+                    <p className="eyebrow">ASSESSMENT DETAIL</p>
+                    <h2>รายละเอียดแบบประเมิน</h2>
+                  </div>
+                  <button
+                    className="back-link"
+                    onClick={() => setSelectedStaffAssessment(null)}
+                  >
+                    ปิดรายละเอียด
+                  </button>
+                </div>
+
+                <div className="result-detail">
+                  <span>หมายเลขแถวใน Google Sheets</span>
+                  <b>{selectedStaffAssessment.rowNumber}</b>
+
+                  <span>วันที่ส่ง</span>
+                  <b>{selectedStaffAssessment.createdAt || '-'}</b>
+
+                  <span>รหัสนักเรียน</span>
+                  <b>{selectedStaffAssessment.studentCode || '-'}</b>
+
+                  <span>อาการ</span>
+                  <b>{selectedStaffAssessment.symptom || '-'}</b>
+
+                  <span>สถานะเร่งด่วน</span>
+                  <b>{selectedStaffAssessment.emergencyStatus || '-'}</b>
+
+                  <span>แหล่งข้อมูล</span>
+                  <b>{selectedStaffAssessment.source || '-'}</b>
+                </div>
+
+                <div className="form-section">
+                  <h3>รายละเอียดอาการและข้อมูลประกอบ</h3>
+                  <pre style={{
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                    fontFamily: 'inherit',
+                    lineHeight: 1.7
+                  }}>
+                    {selectedStaffAssessment.details || 'ไม่มีรายละเอียด'}
+                  </pre>
+                </div>
+
+                <div className="form-section">
+                  <h3>ตรวจสอบและเปลี่ยนสถานะ</h3>
+
+                  <label>
+                    สถานะการตรวจสอบ
+                    <select
+                      value={newReviewStatus}
+                      onChange={e => setNewReviewStatus(e.target.value)}
+                    >
+                      {REVIEW_STATUSES.map(status => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <button
+                    className="primary-btn full"
+                    onClick={saveStaffReviewStatus}
+                    disabled={
+                      savingReview ||
+                      !newReviewStatus ||
+                      newReviewStatus === selectedStaffAssessment.reviewStatus
+                    }
+                  >
+                    {savingReview ? 'กำลังบันทึก...' : 'บันทึกสถานะการตรวจสอบ'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="form-card">
+              <h3>ข้อมูลบัญชีเจ้าหน้าที่</h3>
               <div className="result-detail">
                 <span>ชื่อเจ้าหน้าที่</span>
                 <b>{staffProfile.fullName}</b>
@@ -737,12 +888,14 @@ export default function Home() {
                 <span>สถานะ</span>
                 <b>เข้าสู่ระบบสำเร็จ</b>
               </div>
-              <div className="info-box">
-                ขณะนี้ระบบได้ตรวจสอบสิทธิ์เจ้าหน้าที่แล้ว
-                ขั้นตอนถัดไปจะเชื่อมหน้ารายการแบบประเมินจาก Google Sheets
-                และระบบตรวจสอบสถานะการประเมิน
-              </div>
-              <button className="secondary-btn" onClick={staffLogout} disabled={loading}>ออกจากระบบ</button>
+
+              <button
+                className="secondary-btn"
+                onClick={staffLogout}
+                disabled={loading}
+              >
+                ออกจากระบบ
+              </button>
             </div>
           </>
         )}
