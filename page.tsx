@@ -135,6 +135,7 @@ export default function Home() {
 
   // Staff login: authenticate with Supabase, then verify active staff profile via server API.
   
+  
   async function staffLogin() {
     const email = staffEmail.trim().toLowerCase();
 
@@ -147,9 +148,37 @@ export default function Home() {
     setApiError('');
 
     let authenticated = false;
+    let currentStep = 'ตรวจสอบข้อมูลเข้าสู่ระบบ';
 
     try {
-      // 1. ตรวจสอบบัญชีกับ Supabase Auth
+    // 1. ตรวจสอบ Supabase URL
+      currentStep = 'ตรวจสอบการเชื่อมต่อ Supabase';
+
+      const supabaseUrl =
+        process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+
+      if (!supabaseUrl) {
+        throw new Error('ไม่พบ NEXT_PUBLIC_SUPABASE_URL');
+      }
+
+      let parsedUrl: URL;
+
+      try {
+        parsedUrl = new URL(supabaseUrl);
+      } catch {
+        throw new Error('Supabase URL มีรูปแบบไม่ถูกต้อง');
+      }
+
+      if (
+        parsedUrl.protocol !== 'https:' &&
+        parsedUrl.hostname !== 'localhost'
+      ) {
+        throw new Error('Supabase URL ต้องใช้ HTTPS');
+      }
+
+    // 2. ตรวจสอบบัญชี Supabase Auth
+      currentStep = 'ตรวจสอบอีเมลและรหัสผ่าน Supabase';
+
       const { data, error } =
         await supabase.auth.signInWithPassword({
           email,
@@ -157,14 +186,11 @@ export default function Home() {
         });
 
       if (error) {
-        console.error('Supabase Auth error:', {
-          message: error.message,
-          code: error.code
-        });
+        console.error('Supabase Auth error:', error);
 
         if (error.code === 'invalid_credentials') {
           throw new Error(
-            'อีเมลหรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบข้อมูลอีกครั้ง'
+            'อีเมลหรือรหัสผ่านไม่ถูกต้อง'
           );
         }
 
@@ -172,25 +198,24 @@ export default function Home() {
           throw new Error('บัญชียังไม่ได้ยืนยันอีเมล');
         }
 
-        throw new Error(
-          `ไม่สามารถเข้าสู่ระบบได้: ${error.message}`
-        );
+        throw new Error(error.message);
       }
 
       if (!data.session || !data.user) {
-        throw new Error(
-          'Supabase เข้าสู่ระบบแล้ว แต่ไม่พบ Session'
-        );
+        throw new Error('ไม่พบ Session หลังเข้าสู่ระบบ');
       }
 
       authenticated = true;
 
-      // 2. ตรวจสอบสิทธิ์เจ้าหน้าที่ผ่าน API
+    // 3. ตรวจสอบสิทธิ์เจ้าหน้าที่
+      currentStep = 'ตรวจสอบสิทธิ์เจ้าหน้าที่';
+
       const response = await fetch('/api/staff', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${data.session.access_token}`
+          Authorization:
+            `Bearer ${data.session.access_token}`
         },
         body: JSON.stringify({
           action: 'profile'
@@ -202,11 +227,11 @@ export default function Home() {
       if (!response.ok || !result.success || !result.staff) {
         throw new Error(
           result.error ||
-          `ไม่สามารถตรวจสอบสิทธิ์เจ้าหน้าที่ได้ (HTTP ${response.status})`
+          `ตรวจสอบสิทธิ์ไม่สำเร็จ HTTP ${response.status}`
         );
       }
 
-      // 3. เข้าสู่หน้าหลักเจ้าหน้าที่
+    // 4. เข้าสู่ระบบสำเร็จ
       setStaffProfile(result.staff as StaffProfile);
       setStaffPassword('');
       setApiError('');
@@ -217,19 +242,23 @@ export default function Home() {
         await supabase.auth.signOut();
       }
 
-      console.error('Staff login failed:', error);
+      console.error('Staff login failed:', {
+        step: currentStep,
+        error
+      });
 
       setApiError(
-        error instanceof Error
-          ? error.message
-          : 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ'
+        `${currentStep}: ${
+          error instanceof Error
+            ? error.message
+            : 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ'
+        }`
       );
 
     } finally {
       setLoading(false);
     }
   }
-
 
   async function staffLogout() {
     setLoading(true);
