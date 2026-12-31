@@ -63,6 +63,13 @@ export default function Home() {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffProfile, setStaffProfile] = useState<StaffProfile | null>(null);
+  const [staffAssessments, setStaffAssessments] = useState<StaffAssessment[]>([]);
+  const [selectedStaffAssessment, setSelectedStaffAssessment] =
+    useState<StaffAssessment | null>(null);
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [staffError, setStaffError] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
+  const [newReviewStatus, setNewReviewStatus] = useState('');
   const [loginInput, setLoginInput] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [studentId, setStudentId] = useState('');
