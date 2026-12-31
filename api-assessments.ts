@@ -83,10 +83,21 @@ function sameOrigin(req: NextApiRequest) {
   catch { return false; }
 }
 
-function signSession(session: AssessmentSession, secret: string) {
-  const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
-  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
-  return `${payload}.${signature}`;
+function readCookie(req: NextApiRequest): string | null {
+  const prefix = `${COOKIE_NAME}=`;
+
+  const item = (req.headers.cookie || '')
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+
+  if (!item) return null;
+
+  try {
+    return decodeURIComponent(item.slice(prefix.length));
+  } catch {
+    return null;
+  }
 }
 
 function readCookie(req: NextApiRequest) {
