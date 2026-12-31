@@ -285,6 +285,119 @@ export default function Home() {
       setLoading(false);
     }
   }
+  
+  async function staffApiRequest(
+    body: Record<string, unknown>
+  ) {
+    const {
+      data: { session },
+      error
+    } = await supabase.auth.getSession();
+
+    if (error || !session?.access_token) {
+      throw new Error('เซสชันหมดอายุ กรุณาเข้าสู่ระบบเจ้าหน้าที่ใหม่');
+    }
+
+    const response = await fetch('/api/staff', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify(body)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || `HTTP ${response.status}`);
+    }
+
+    return result;
+  }
+
+  async function loadStaffAssessments() {
+    setStaffLoading(true);
+    setStaffError('');
+
+    try {
+      const result = await staffApiRequest({
+        action: 'list'
+      });
+
+      setStaffAssessments(
+        Array.isArray(result.assessments)
+          ? result.assessments
+          : []
+      );
+    } catch (error) {
+      setStaffError(
+        error instanceof Error
+          ? error.message
+          : 'ไม่สามารถโหลดรายการประเมินได้'
+      );
+    } finally {
+      setStaffLoading(false);
+    }
+  }
+
+  async function openStaffAssessment(rowNumber: number) {
+    setStaffLoading(true); 
+    setStaffError('');
+    setSelectedStaffAssessment(null);
+    setNewReviewStatus('');
+
+    try {
+      const result = await staffApiRequest({
+        action: 'detail',
+        rowNumber
+      });
+
+      setSelectedStaffAssessment(result.assessment);
+      setNewReviewStatus(
+        result.assessment.reviewStatus || 'รอผู้ดูแลตรวจสอบ'
+      );
+    } catch (error) {
+      setStaffError(
+        error instanceof Error
+          ? error.message
+          : 'ไม่สามารถเปิดรายละเอียดได้'
+      );
+    } finally {
+      setStaffLoading(false);
+    }
+  }
+
+  async function saveStaffReviewStatus() {
+    if (!selectedStaffAssessment || savingReview) return;
+
+    setSavingReview(true);
+    setStaffError('');
+
+    try {
+      await staffApiRequest({
+        action: 'update',
+        rowNumber: selectedStaffAssessment.rowNumber,
+        reviewStatus: newReviewStatus
+      });
+
+      await loadStaffAssessments();
+
+      setSelectedStaffAssessment(current =>
+        current
+          ? { ...current, reviewStatus: newReviewStatus }
+          : null
+      );
+    } catch (error) {
+      setStaffError(
+        error instanceof Error
+          ? error.message
+          : 'ไม่สามารถบันทึกสถานะได้'
+      );
+    } finally {
+      setSavingReview(false);
+    }
+  }
 
   async function staffLogout() {
     setLoading(true);
