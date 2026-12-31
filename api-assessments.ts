@@ -100,6 +100,15 @@ function readCookie(req: NextApiRequest): string | null {
   }
 }
 
+function signSession(session: AssessmentSession, secret: string): string {
+  const payload = base64url(JSON.stringify(session));
+  const signature = createHmac('sha256', secret)
+    .update(payload)
+    .digest('base64url');
+
+  return `${payload}.${signature}`;
+}
+
 function verifySession(token: string | null, secret: string): AssessmentSession | null {
   if (!token) return null;
   const [payload, signature, extra] = token.split('.');
@@ -336,19 +345,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       range: result.updates?.updatedRange || null
     };
 
-    const { error: updateError } = await supabaseAdmin
-      .from('medsafe_idempotency')
-      .update({
-        status: 'completed',
-        response_data: responseData
-      })
-      .eq('request_key', requestKey)
-      .eq('status', 'processing');
+    const { data: updatedRows, error: updateError } =
+      await supabaseAdmin
+        .from('medsafe_idempotency')
+        .update({
+          status: 'completed',
+          response_data: responseData
+        })
+        .eq('request_key', requestKey)
+        .eq('status', 'processing')
+        .select('request_key');
 
-    if (updateError) {
+    if (updateError || !updatedRows || updatedRows.length !== 1) {
       console.error(
         'Idempotency completion update failed:',
-        updateError.message
+        updateError?.message || 'No row updated'
       );
 
       return res.status(500).json({
