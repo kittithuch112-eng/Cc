@@ -1,5 +1,16 @@
+import { createClient } from '@supabase/supabase-js';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createHmac, timingSafeEqual, sign as rsaSign } from 'node:crypto';
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false
+    }
+  }
+);
 
 const SYMPTOMS: Record<string, string> = {
   fever_headache: 'ไข้ / ปวดหัว',
@@ -18,20 +29,33 @@ const SYMPTOMS: Record<string, string> = {
 
 const COOKIE_NAME = 'medsafe_assessment_session';
 const SESSION_TTL_SECONDS = 30 * 60;
-const attempts = new Map<string, { count: number; resetAt: number }>();
 let cachedGoogleToken: { value: string; expiresAt: number } | null = null;
 
 type AssessmentSession = { studentCode: string; exp: number; purpose: 'assessment' };
 
-function allowed(key: string, limit = 12) {
-  const now = Date.now();
-  const current = attempts.get(key);
-  if (!current || current.resetAt <= now) {
-    attempts.set(key, { count: 1, resetAt: now + 10 * 60 * 1000 });
-    return true;
+async function allowed(key: string, limit = 12): Promise<boolean> {
+  const secret = getSessionSecret();
+
+  // Hash IP/student identifier before storing it in Supabase.
+  const rateKey = createHmac('sha256', secret)
+    .update(`medsafe-rate:${key}`)
+    .digest('hex');
+
+  const { data, error } = await supabaseAdmin.rpc(
+    'medsafe_check_rate_limit',
+    {
+      p_key: rateKey,
+      p_limit: limit,
+      p_window_seconds: 600
+    }
+  );
+
+  if (error) {
+    console.error('Rate limit database check failed:', error.message);
+    throw new Error('Rate limit service unavailable');
   }
-  current.count++;
-  return current.count <= limit;
+
+  return data === true;
 }
 
 function getSessionSecret() {
