@@ -822,7 +822,7 @@ export default function Home() {
               <div className="form-card" key={item.rowNumber}>
                 <div className="result-detail">
                   <span>วันที่ส่ง</span>
-                  <b>{item.createdAt || '-'}</b>
+                  <b>{formatThaiDateTime(item.createdAt)}</b>
 
                   <span>รหัสนักเรียน</span>
                   <b>{item.studentCode || '-'}</b>
@@ -867,7 +867,7 @@ export default function Home() {
                   <b>{selectedStaffAssessment.rowNumber}</b>
 
                   <span>วันที่ส่ง</span>
-                  <b>{selectedStaffAssessment.createdAt || '-'}</b>
+                  <b>{formatThaiDateTime(selectedStaffAssessment.createdAt)}</b>
 
                   <span>รหัสนักเรียน</span>
                   <b>{selectedStaffAssessment.studentCode || '-'}</b>
