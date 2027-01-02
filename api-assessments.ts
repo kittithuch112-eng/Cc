@@ -444,7 +444,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       throw error;
     }
 
-    return res.status(201).json(responseData);
   } catch (error) {
     // Server logs keep a short diagnostic; never send credentials or provider response bodies to the browser.
     console.error('School MedSafe assessment API error:', error instanceof Error ? error.message : 'unknown error');
