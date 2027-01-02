@@ -615,7 +615,6 @@ export default function Home() {
           <strong>มหาวิทยาลัยวลัยลักษณ์</strong>
         </div>
         <img className="sponsor-logo" src={pharmacyLogo.src} alt="ตราสำนักวิชาเภสัชศาสตร์ มหาวิทยาลัยวลัยลักษณ์" />
-        <span className="demo-pill">SCHOOL HEALTH PORTAL</span>
       </div>
     </header>
 
@@ -700,6 +699,16 @@ export default function Home() {
 
         {view === 'login' && (
           <div className="form-card">
+            <button
+              className="back-link"
+              onClick={() => {
+                setApiError('');
+                setView('portal');
+              }}
+            >
+              ← กลับไปเลือกประเภทผู้ใช้งาน
+            </button>
+
             <div className="page-heading">
               <div>
                 <p className="eyebrow">STUDENT LOGIN</p>
