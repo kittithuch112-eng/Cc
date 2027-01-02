@@ -76,3 +76,71 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Responsive header: keep SCHOOL HEALTH PORTAL on one line */
+@media (max-width: 520px) {
+  .topbar {
+    align-items: center;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    flex-wrap: nowrap;
+    max-width: none;
+    width: auto;
+    flex: 0 1 auto;
+    gap: 5px;
+  }
+
+  .sponsor-copy {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .sponsor-logo {
+    width: 48px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .demo-pill {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 7px;
+    letter-spacing: 0.3px;
+    padding: 5px 7px;
+  }
+}
+
+
+/* iPad portrait layout */
+@media (min-width: 641px) and (max-width: 850px) {
+  .topbar {
+    padding: 12px 20px;
+    gap: 12px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .content {
+    padding: 18px 24px 24px;
+  }
+
+  .portal-options {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 18px 0;
+  }
+
+  .portal-option {
+    min-height: 170px;
+    padding: 22px;
+  }
+
+  .footer {
+    margin-top: 24px;
+  }
+}
