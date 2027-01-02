@@ -642,7 +642,7 @@ export default function Home() {
             </button>
           )}
           <button className={view === 'help' ? 'active' : ''} onClick={() => setView('help')}>♡ <span>ขอความช่วยเหลือ</span></button>
-          {isLoggedIn && <button onClick={studentlogout}>↪ <span>ออกจากระบบ</span></button>}
+          {isLoggedIn && <button onClick={studentLogout}>↪ <span>ออกจากระบบ</span></button>}
         </nav>
         <div className="sidebar-note"><span>🛡️</span><b>Safety first</b><p>การจ่ายยาต้องมีผู้ใหญ่ที่โรงเรียนมอบหมายเป็นผู้ตรวจสอบและรับผิดชอบ</p></div>
       </aside>
