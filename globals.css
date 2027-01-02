@@ -172,3 +172,96 @@
     margin-top: 24px;
   }
 }
+
+/* Mobile layout refinement */
+@media (max-width: 520px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-auto-rows: max-content;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .sidebar {
+    padding: 8px 15px;
+    gap: 0;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nav-list {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .nav-list button {
+    padding: 8px 10px;
+    min-height: 40px;
+    font-size: 12px;
+  }
+
+  .content {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 20px 15px 24px;
+  }
+
+  .form-card {
+    padding: 22px 18px;
+    border-radius: 16px;
+  }
+
+  .page-heading {
+    margin-bottom: 24px;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+    line-height: 1.4;
+  }
+
+  .page-heading .muted {
+    line-height: 1.7;
+  }
+
+  .form-card > label {
+    margin-bottom: 16px;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .form-card input:not([type="checkbox"]),
+  .form-card select,
+  .form-card textarea {
+    min-height: 48px;
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+
+  .form-card > .primary-btn.full {
+    min-height: 50px;
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .form-card > .info-box {
+    margin-top: 12px;
+    margin-bottom: 0;
+    padding: 13px 15px;
+    line-height: 1.8;
+    font-size: 11px;
+  }
+
+  .footer {
+    margin-top: 24px;
+    padding-top: 16px;
+    flex-wrap: wrap;
+  }
+}
