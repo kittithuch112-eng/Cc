@@ -30,13 +30,33 @@ const REVIEW_STATUSES = [
   'ปิดรายการ'
 ];
 
-
 const roleLabels: Record<string, string> = {
   admin: 'ผู้ดูแลระบบ',
   nurse: 'พยาบาล',
   teacher: 'ครู',
   pharmacist: 'เภสัชกร'
 };
+
+function formatThaiDateTime(value: string) {
+  if (!value) return '-';
+
+  const date = new Date(value);
+
+  // หากเป็นวันที่ที่จัดรูปแบบไว้แล้ว ให้แสดงค่าเดิม
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(date) + ' น.';
+}
 
 const symptoms: Symptom[] = [
   { id: 'fever_headache', label: 'ไข้ / ปวดหัว', icon: '🌡️', questions: ['เริ่มมีอาการตั้งแต่เมื่อใด', 'วัดอุณหภูมิได้เท่าใด (ถ้าทราบ)', 'มีหนาวสั่น อาเจียน หรือหายใจลำบากร่วมด้วยหรือไม่'] },
@@ -697,8 +717,6 @@ export default function Home() {
             </button>
             <div className="info-box">
               รหัสนักเรียนใช้เป็นข้อมูลอ้างอิงในแบบประเมินเท่านั้น
-              ระบบไม่ได้ตรวจสอบตัวตนจากทะเบียนนักเรียน
-              และไม่สามารถเปิดดูประวัติสุขภาพส่วนตัวได้
             </div>
           </div>
         )}
