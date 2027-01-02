@@ -553,7 +553,7 @@ export default function Home() {
     }
   }
 
-  async function logout() {
+  async function studentLogout() {
     try {
       await fetch('/api/assessments', {
         method: 'POST',
