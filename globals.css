@@ -144,3 +144,7 @@
     margin-top: 24px;
   }
 }
+
+.demo-pill {
+  display: none !important;
+}
